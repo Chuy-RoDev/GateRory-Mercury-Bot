@@ -27,13 +27,14 @@ let handler = async (m, { conn, args, command }) => {
     const mudoPedido = QUIERE_MUDO.test(txt)
     const txtLimpio = txt.replace(QUIERE_SONIDO, ' ').replace(QUIERE_MUDO, ' ').replace(/\s+/g, ' ').trim()
 
-    // ── modos del sticker con sonido: /s = el balance clásico (congelado),
-    // /sfull y /stickerfull = 30s COMPLETOS (sacrifica fps hasta 15),
-    // /shd y /stickerhd = máxima calidad/fps (recorta la duración lo justo).
-    // El dispatcher ya normaliza el comando a minúsculas — /StickerFull funciona.
+    // ── modos del sticker con sonido (contrato del owner v3): /s y /saudio =
+    // 30s máx, SOLO baja el fps (la calidad NUNCA baja), /sfull y /stickerfull
+    // = video COMPLETO (fps baja hasta el piso 30 y después se comprime),
+    // /shd, /stickerhd y /saudiohd = fps del video + calidad máxima (sacrifica
+    // segundos). El dispatcher ya normaliza el comando a minúsculas — /StickerFull funciona.
     const cmdNombre = (command || '').toLowerCase()
     const modoFull = cmdNombre === 'sfull' || cmdNombre === 'stickerfull'
-    const modoHd = cmdNombre === 'shd' || cmdNombre === 'stickerhd'
+    const modoHd = cmdNombre === 'shd' || cmdNombre === 'stickerhd' || cmdNombre === 'saudiohd'
 
     try {
         const q = m.quoted ? m.quoted : m
@@ -51,7 +52,7 @@ let handler = async (m, { conn, args, command }) => {
                 await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
                 return await conn.sendMessage(m.chat, { react: { text: '✔️', key: m.key } })
             }
-            return conn.reply(m.chat, 'ꕤ Envía o cita una imagen, video o sticker para hacer sticker.\n> También acepta un *URL* de imagen: *' + (m.usedPrefix || '.') + 's https://...*.jpg\n> Y marca personalizada: *.s pack • autor*\n> Los *videos* con audio ahora salen CON sonido; *.s <video> mudo* para el clásico silencioso\n> Para videos largos: *.sfull* = 30s completos (baja fps si hace falta) y *.shd* = máxima calidad/fps (recorta la duración lo justo)', m)
+            return conn.reply(m.chat, 'ꕤ Envía o cita una imagen, video o sticker para hacer sticker.\n> También acepta un *URL* de imagen: *' + (m.usedPrefix || '.') + 's https://...*.jpg\n> Y marca personalizada: *.s pack • autor*\n> Los *videos* con audio ahora salen CON sonido; *.s <video> mudo* para el clásico silencioso\n> Modos: *.saudio* = 30s, solo baja fps (calidad intacta) · *.sfull* = video completo (fps piso 30 y luego comprime) · *.shd* = máxima calidad y fps del video (recorta segundos)', m)
         }
 
         if (sonidoPedido && /image|webp/i.test(mime)) {
@@ -94,7 +95,8 @@ let handler = async (m, { conn, args, command }) => {
             if (!mudoPedido && /video/i.test(mime)) {
                 const vaConSonido = sonidoPedido || await videoTieneAudio(buffer).catch(() => false)
                 if (vaConSonido) {
-                    // /s usa su escalera original (sin cambios); sfull/shd las suyas
+                    // cada modo con su escalera (contrato v3): /saudio solo fps,
+                    // /sfull fps piso 30 + compresión, /shd calidad/fps fijos
                     const fnAudio = modoFull ? stickerConAudioCompleto : modoHd ? stickerConAudioHD : stickerConAudio
                     const conSonido = await fnAudio(buffer).catch(() => null)
                     if (conSonido && Buffer.isBuffer(conSonido.sticker) && conSonido.audio) {
@@ -130,9 +132,9 @@ let handler = async (m, { conn, args, command }) => {
     }
 }
 
-handler.help = ['sticker <img|url>', 'stiker', 's <video> — sticker con sonido', 's <video> mudo — clásico', 'sfull <video> — 30s completos', 'shd <video> — máxima calidad/fps']
+handler.help = ['sticker <img|url>', 'stiker', 's|saudio <video> — 30s, solo baja fps (calidad intacta)', 'sfull <video> — video completo, fps piso 30 + compresión', 'shd|saudiohd <video> — calidad y fps máximos del video']
 handler.tags = ['stickers']
-handler.command = ['s', 'sticker', 'stiker', 'sfull', 'stickerfull', 'shd', 'stickerhd']
+handler.command = ['s', 'sticker', 'stiker', 'saudio', 'sfull', 'stickerfull', 'shd', 'stickerhd', 'saudiohd']
 handler.register = true
 
 export default handler
