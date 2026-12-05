@@ -168,14 +168,17 @@ export async function handler(chatUpdate) {
         // resuelve @lid. WhatsApp alterna el sender entre @s.whatsapp.net y @lid y
         // un @lid real jamás coincide con el número de teléfono — con el sender en
         // @lid el owner dejaba de existir para el bot (y con /onlycc activo, el bot
-        // ignoraba TODOS sus mensajes). El PN del sender en LID llega en
-        // key.participantPn; se guarda en global.lidMap para que los plugins
-        // (que solo ven el JID) también puedan resolverlo.
+        // ignoraba TODOS sus mensajes). El PN del sender en LID se resuelve en 3
+        // capas: key.participantPn → global.lidMap (alimentado por participantPn y
+        // por los pares pn↔lid de los participantes) → cache del lidResolver
+        // (getUserInfo es SOLO cache local, nunca red en el camino del mensaje).
         const senderPn = String(sender || '').endsWith('@lid')
-            ? (m.key?.participantPn || global.lidMap[sender] || '')
+            ? (m.key?.participantPn || global.lidMap[sender] ||
+                global.lidResolver?.getUserInfo?.(sender.split('@')[0])?.jid || '')
             : ''
-        if (senderPn && !global.lidMap[sender]) global.lidMap[sender] = this.decodeJid(senderPn)
-        const senderPnDigitos = senderPn ? parseNum(senderPn) : ''
+        const senderPnValido = senderPn && !String(senderPn).endsWith('@lid') ? senderPn : ''
+        if (senderPnValido && !global.lidMap[sender]) global.lidMap[sender] = this.decodeJid(senderPnValido)
+        const senderPnDigitos = senderPnValido ? parseNum(senderPnValido) : ''
 
         const esOwnerDelMensaje = global.esOwnerJid(sender) ||
             (!!senderPnDigitos && global.ownerDigitos.includes(senderPnDigitos))
@@ -203,37 +206,32 @@ export async function handler(chatUpdate) {
                 participants = cached.participants
             } else {
                 groupMetadata = await this.groupMetadata(mChat).catch(() => ({}))
-                participants = (groupMetadata.participants || []).map(p => ({ id: p.jid || p.id, jid: p.jid || p.id, lid: p.lid, admin: p.admin }))
+                // FIX LID (admin): cada participante guarda AMBOS jids (pn
+                // @s.whatsapp.net y @lid) vía global.normalizaParticipante. Antes solo
+                // se comparaba UN jid por persona y en los grupos donde WhatsApp
+                // reporta @lid ni el owner ni el PROPIO bot matcheaban (botGroup={} →
+                // isBotAdmin=false → "Necesito ser administrador" con el dueño del
+                // socket siendo admin de verdad).
+                participants = (groupMetadata.participants || []).map(p => global.normalizaParticipante(p))
                 groupMetadataCache.set(mChat, { metadata: groupMetadata, participants, timestamp: now })
+                // el par pn↔lid de los participantes alimenta el mapa que esOwnerJid consume
+                for (const u of participants) if (u.pn && u.lid && !global.lidMap[u.lid]) global.lidMap[u.lid] = u.pn
             }
 
-            userGroup = participants.find(u => this.decodeJid(u.jid) === sender || this.decodeJid(u.lid || '') === sender) || {}
-            botGroup = participants.find(u => this.decodeJid(u.jid) === this.user.jid || this.decodeJid(u.lid || '') === this.user.jid) || {}
+            userGroup = participants.find(u => global.participanteMatchea(u, sender)) || {}
+            botGroup = participants.find(u => global.participanteMatchea(u, this.user.jid) || global.participanteMatchea(u, this.user.lid)) || {}
         } else {
             participants = []
             userGroup = {}
             botGroup = {}
         }
 
-        const isRAdmin = userGroup?.admin === "superadmin" ||
-            (m.isGroup && groupMetadata?.participants?.some(p =>
-                (this.decodeJid(p.jid) === this.decodeJid(sender) || this.decodeJid(p.id) === this.decodeJid(sender)) &&
-                p.admin === "superadmin"
-            ))
-
-        const isAdmin = isRAdmin ||
-            userGroup?.admin === "admin" ||
-            (m.isGroup && groupMetadata?.participants?.some(p =>
-                (this.decodeJid(p.jid) === this.decodeJid(sender) || this.decodeJid(p.id) === this.decodeJid(sender)) &&
-                p.admin === "admin"
-            ))
-
-        const isBotAdmin = botGroup?.admin === "admin" ||
-            botGroup?.admin === "superadmin" ||
-            (m.isGroup && groupMetadata?.participants?.some(p =>
-                (this.decodeJid(p.jid) === this.decodeJid(this.user.jid) || this.decodeJid(p.id) === this.decodeJid(this.user.jid)) &&
-                (p.admin === "admin" || p.admin === "superadmin")
-            ))
+        // userGroup/botGroup ya SON el participante matcheado (con pn y lid
+        // normalizados) — el .some repetido sobre groupMetadata crudo sobraba y era
+        // la segunda mitad del fallo con @lid.
+        const isRAdmin = userGroup?.admin === "superadmin"
+        const isAdmin = isRAdmin || userGroup?.admin === "admin"
+        const isBotAdmin = botGroup?.admin === "admin" || botGroup?.admin === "superadmin"
 
         if (!m.isGroup) {
             const cmdPermitidos = /^[./!#]?(restart|update|join|reload|code|qr|jadibot|subbot|ping|estado|status|infobot|help|menu)$/i

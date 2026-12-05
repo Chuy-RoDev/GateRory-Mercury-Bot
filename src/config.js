@@ -57,6 +57,35 @@ global.esOwnerJid = (jid) => {
     const pn = global.lidMap[String(jid || '')]
     return !!pn && global.ownerDigitos.includes(digitosDe(pn))
 }
+// ── PARTICIPANTES DE GRUPO (pn↔lid) ──
+// WhatsApp reporta los participantes de un grupo alternando entre
+// @s.whatsapp.net y @lid SEGÚN el cliente; en varios grupos p.id llega solo
+// en @lid. Comparar UN jid por participante contra el sender (o contra el
+// user.jid del bot) dejaba a admin y al bot fuera de sus propios grupos:
+// isAdmin/isBotAdmin daban false con el dueño y el bot siendo admins de
+// verdad. Fuente única de verdad para userGroup/botGroup y los gates admin.
+global.mismoJidDominio = (a, b) => {
+    const pa = String(a || '').split('@'), pb = String(b || '').split('@')
+    if (pa.length !== 2 || pb.length !== 2 || !pa[0] || !pb[0]) return false
+    if (pa[1] !== pb[1]) return false // un @lid y un @s.whatsapp.net NUNCA son el mismo usuario sin mapa
+    return pa[0].split(':')[0].replace(/[^0-9]/g, '') === pb[0].split(':')[0].replace(/[^0-9]/g, '')
+}
+global.normalizaParticipante = (p) => {
+    let pn = '', lid = ''
+    for (const v of [p?.jid, p?.id]) {
+        const s = String(v || '')
+        if (s.endsWith('@s.whatsapp.net') && !pn) pn = s
+        else if (s.endsWith('@lid') && !lid) lid = s
+    }
+    if (String(p?.lid || '').endsWith('@lid') && !lid) lid = String(p.lid)
+    if (!pn && !lid) pn = String(p?.jid || p?.id || '')
+    return { id: pn || lid, jid: pn || lid, pn, lid, admin: p?.admin || null }
+}
+global.participanteMatchea = (u, jid) =>
+    global.mismoJidDominio(u?.jid, jid) ||
+    global.mismoJidDominio(u?.pn, jid) ||
+    global.mismoJidDominio(u?.lid, jid) ||
+    global.mismoJidDominio(u?.id, jid)
 global.suittag = ["584142921488"]
 global.prems = []
 global.prefix = [":", "💙", "/"]
