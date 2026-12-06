@@ -1,0 +1,58 @@
+{
+  "name": "Rory-Mercury",
+  "version": "4.3.2",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node --max-old-space-size=8192 index.js",
+    "dev": "node --watch --max-old-space-size=4096 index.js",
+    "install:prod": "npm ci --production",
+    "install:dev": "npm ci",
+    "optimize": "npm dedupe && npm prune"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=9.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Chuy-RoDev/Rory-Mercury-Bot.git"
+  },
+  "dependencies": {
+    "@hapi/boom": "^10.0.1",
+    "@vitalets/google-translate-api": "^9.2.1",
+    "@whiskeysockets/baileys": "7.1.0",
+    "aptoide-scraper": "*",
+    "awesome-phonenumber": "^5.5.1",
+    "axios": "^1.21.1",
+    "cfonts": "^3.3.0",
+    "chalk": "^6.0.1",
+    "cheerio": "^1.2.0",
+    "file-type": "^22.3.0",
+    "fluent-ffmpeg": "^2.1.2",
+    "form-data": "^4.0.0",
+    "formdata-node": "^6.0.3",
+    "google-libphonenumber": "^3.2.48",
+    "human-readable": "^0.2.1",
+    "jimp": "^0.22.12",
+    "lodash": "^4.17.21",
+    "lowdb": "^3.0.0",
+    "megajs": "^1.1.3",
+    "moment-timezone": "^0.6.6",
+    "node-cache": "^5.1.2",
+    "node-fetch": "^3.3.2",
+    "node-webpmux": "^3.1.3",
+    "performance-now": "^2.1.0",
+    "pino": "^10.4.0",
+    "qrcode": "^1.5.1",
+    "qs": "^6.17.1",
+    "syntax-error": "^1.4.0",
+    "url-regex-safe": "^4.0.0",
+    "ws": "^8.23.0",
+    "yargs": "^18.2.0",
+    "yt-search": "^2.13.1"
+  },
+  "optionalDependencies": {
+    "wa-sticker-formatter": "^4.4.4"
+  }
+}

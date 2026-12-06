@@ -1,0 +1,154 @@
+// /s · /sticker · /stiker — UNIFICADO (todos los modos viven aquí y comparten
+// el mismo flujo: descarga → detecta modo → lib/sticker.js → envío). Los modos
+// con audio (/s, /saudio, /sfull, /shd) comparten la escalera del motor y solo
+// cambian sus constantes (techo de segundos, piso de fps, resoluciones).
+// Combina: marca personalizada con • o |, soporte de URLs, alias 'stiker',
+// ruta rápida webp con addExif y reacciones.
+import { sticker, addExif, stickerConAudio, stickerConAudioCompleto, videoTieneAudio, enviarStickerConAudio, diagnosticoFfmpeg } from '../../lib/sticker.js'
+import uploadFile from '../../lib/uploadFile.js'
+import uploadImage from '../../lib/uploadImage.js'
+import { webp2png } from '../../lib/webp2mp4.js'
+
+const isUrl = (text) => {
+    return text.match(new RegExp(/https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_+.~#?&/=]*)(jpe?g|gif|png)/, 'gi'))
+}
+
+let handler = async (m, { conn, args, command }) => {
+    const userData = global.db.data.users[m.sender] || {}
+    const packDefecto = userData.text1 || global.packsticker
+    const authorDefecto = userData.text2 || global.packsticker2
+    const txt = args.join(' ')
+
+    // ── flags de sonido: 'audio'/'sonido' fuerza el sticker con audio,
+    // 'mudo'/'sin audio' fuerza el clásico silencioso. Sin flags, los videos con
+    // pista de audio se convierten SOLOS a sticker con sonido — responder /s a un
+    // video enviado por /tiktok da el sticker sonando, sin pasos extra.
+    const QUIERE_SONIDO = /(?:^|\s)(?:audio|sonido|sound)(?:\s|$)/i
+    const QUIERE_MUDO = /(?:^|\s)(?:mudo|sin\s*audio|silent)(?:\s|$)/i
+    const sonidoPedido = QUIERE_SONIDO.test(txt)
+    const mudoPedido = QUIERE_MUDO.test(txt)
+    const txtLimpio = txt.replace(QUIERE_SONIDO, ' ').replace(QUIERE_MUDO, ' ').replace(/\s+/g, ' ').trim()
+
+    // ── modos del sticker con sonido: /sfull aplica su escalera propia (30s
+    // COMPLETOS, fps 60→48, calidad 80→65, resolución 512→128 gradual);
+    // /s, /saudio y /shd comparten la lógica premium (fps NATIVOS sin tocar,
+    // calidad hasta 80, resolución hasta 256). El dispatcher ya normaliza el
+    // comando a minúsculas — /StickerFull funciona.
+    const cmdNombre = (command || '').toLowerCase()
+    const modoFull = cmdNombre === 'sfull' || cmdNombre === 'stickerfull'
+
+    try {
+        const q = m.quoted ? m.quoted : m
+        const mime = (q.msg || q).mimetype || q.mediaType || ''
+
+        // Sin media: intentar URL; si el texto no es URL, explicar el uso
+        if (!(/webp|image|video/g.test(mime)) || !q.download) {
+            if (args[0] && isUrl(args[0])) {
+                await conn.sendMessage(m.chat, { react: { text: '⏳', key: m.key } })
+                const stiker = await sticker(false, args[0], packDefecto, authorDefecto).catch(() => null)
+                if (!stiker) {
+                    await conn.sendMessage(m.chat, { react: { text: '❌', key: m.key } })
+                    return conn.reply(m.chat, 'ꕤ No se pudo bajar el sticker desde ese URL...', m)
+                }
+                await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
+                return await conn.sendMessage(m.chat, { react: { text: '✔️', key: m.key } })
+            }
+            return conn.reply(m.chat, 'ꕤ Envía o cita una imagen, video o sticker para hacer sticker.\n> También acepta un *URL* de imagen: *' + (m.usedPrefix || '.') + 's https://...*.jpg\n> Y marca personalizada: *.s pack • autor*\n> Los *videos con audio* salen COMPLETOS (hasta 30s) con su sonido: *.s <video> mudo* para el clásico silencioso\n> Modos: *.s* / *.saudio* = video completo con audio a fps NATIVOS (lógica *.shd*) · *.sfull* = 30s COMPLETOS: fps 60→48, calidad 80→65, resolución 512→128 gradual · *.shd* = máxima calidad: fps intactos, calidad hasta 80, resolución hasta 256', m)
+        }
+
+        if (sonidoPedido && /image|webp/i.test(mime)) {
+            await conn.reply(m.chat, 'ꕤ Las imágenes no llevan sonido — hago el sticker normal.', m)
+        }
+
+        // El límite de 15s solo aplica al sticker *mudo* clásico: los modos con
+        // sonido toman los primeros 30s del video, así que videos largos también
+        // se convierten.
+        if (/video/.test(mime) && (q.msg || q).seconds > 15 && mudoPedido) {
+            return conn.reply(m.chat, 'ꕤ Para sticker *mudo* el video no puede durar más de 15 segundos.', m)
+        }
+
+        await conn.sendMessage(m.chat, { react: { text: '⏳', key: m.key } })
+
+        const buffer = await q.download()
+        if (!buffer) return conn.reply(m.chat, 'ꕤ No se pudo descargar el archivo.', m)
+
+        const marca = txtLimpio
+            ? txtLimpio.split(/[\u2022|]/).map(p => p.trim())
+            : [packDefecto, authorDefecto]
+        const pack = marca[0] || packDefecto
+        const author = marca[1] || authorDefecto
+
+        let stiker
+        if (/webp/i.test(mime)) {
+            // Ruta rápida: solo cambiar pack/autor sin re-encodar
+            stiker = await addExif(buffer, pack, author).catch(() => null)
+            // Si falla el Exif, re-encodar vía webp2png
+            if (!stiker) {
+                const out = await webp2png(buffer).catch(() => null)
+                if (out) stiker = await sticker(false, out, pack, author).catch(() => null)
+            }
+        } else {
+            // ── sticker CON SONIDO (beta de WhatsApp): los videos con pista de
+            // audio salen solos con sonido (o si se pidió el flag 'audio'); 'mudo'
+            // conserva el clásico silencioso. El motor de lib/sticker.js devuelve
+            // { sticker, audio } que CABEN en el tope JUNTOS; si la beta falla al
+            // enviar, sale el mismo sticker sin audio en vez de romper.
+            if (!mudoPedido && /video/i.test(mime)) {
+                const vaConSonido = sonidoPedido || await videoTieneAudio(buffer).catch(() => false)
+                if (vaConSonido) {
+                    // /sfull usa SU escalera del spec (fps 60→48, calidad
+                    // 80→65, res 512→128); /s, /saudio y /shd la variante
+                    // premium (fps nativos, calidad hasta 80, res hasta 256)
+                    const fnAudio = modoFull ? stickerConAudioCompleto : stickerConAudio
+                    let causaSonido = null
+                    const conSonido = await fnAudio(buffer).catch((e) => {
+                        causaSonido = e?.message || String(e)
+                        console.error('Sticker con sonido:', e)
+                        return null
+                    })
+                    if (conSonido && Buffer.isBuffer(conSonido.sticker) && conSonido.audio) {
+                        const betaOk = await enviarStickerConAudio(conn, m.chat, conSonido.sticker, conSonido.audio, m).catch(() => false)
+                        if (betaOk) return await conn.sendMessage(m.chat, { react: { text: '✔️', key: m.key } })
+                        await conn.sendMessage(m.chat, { sticker: conSonido.sticker }, { quoted: m })
+                        return await conn.sendMessage(m.chat, { react: { text: '✔️', key: m.key } })
+                    }
+                }
+            }
+            // 1) Conversión local con ffmpeg (sticker clásico, sin audio)
+            stiker = await sticker(buffer, false, pack, author).catch(() => null)
+            // 2) Respaldo: subir a servidor web y convertir allá
+            if (!stiker) {
+                const out = /image/g.test(mime)
+                    ? await uploadImage(buffer).catch(() => null)
+                    : await uploadFile(buffer).catch(() => null)
+                if (out) stiker = await sticker(false, out, pack, author).catch(() => null)
+            }
+        }
+
+        if (!stiker || !Buffer.isBuffer(stiker)) {
+            await conn.sendMessage(m.chat, { react: { text: '❌', key: m.key } })
+            // Nada de culpar a ffmpeg a ciegas: se muestra la CAUSA REAL de la ruta
+            // con sonido y ffmpeg solo se señala si de verdad no responde.
+            const diag = diagnosticoFfmpeg()
+            let detalle = 'ꕤ No se pudo crear el sticker.'
+            if (causaSonido) detalle += `\n> Causa (modo con sonido): *${causaSonido}*`
+            if (diag.ffmpeg) detalle += `\n> ffmpeg OK en el bot: ${diag.version || '(sin versión)'}`
+            else detalle += '\n> ffmpeg NO responde en este entorno — instala ffmpeg: *pkg install ffmpeg* (Termux) o *sudo apt install ffmpeg* (Linux).'
+            return conn.reply(m.chat, detalle, m)
+        }
+
+        await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
+        await conn.sendMessage(m.chat, { react: { text: '✔️', key: m.key } })
+
+    } catch (e) {
+        console.error('Error sticker:', e)
+        conn.reply(m.chat, 'ꕤ Ocurrió un error al procesar el sticker.', m)
+    }
+}
+
+handler.help = ['sticker <img|url>', 'stiker', 's|saudio <video> — completo con audio, fps nativos', 'sfull <video> — 30s completos: fps 60→48, calidad 80→65, res 512→128 gradual', 'shd|saudiohd <video> — máxima calidad: fps intactos, calidad→80, res→256']
+handler.tags = ['stickers']
+handler.command = ['s', 'sticker', 'stiker', 'saudio', 'sfull', 'stickerfull', 'shd', 'stickerhd', 'saudiohd']
+handler.register = true
+
+export default handler
