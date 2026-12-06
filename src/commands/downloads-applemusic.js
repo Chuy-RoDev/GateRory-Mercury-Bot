@@ -1,5 +1,5 @@
 import axios from 'axios';
-import cheerio from 'cheerio';
+import * as cheerio from 'cheerio'; // FIX: cheerio 1.2 ya no tiene export default en ESM (solo { load })
 import qs from 'qs';
 
 let handler = async (m, { conn, text, usedPrefix, command }) => {

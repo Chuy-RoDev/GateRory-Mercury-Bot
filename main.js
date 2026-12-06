@@ -215,6 +215,10 @@ function setupWatcher() {
 async function connectionUpdate(update) {
     const { connection, lastDisconnect, isNewLogin } = update
     global.stopped = connection
+    // FIX: mantén el rastreador del estado de conexión vivo en TODAS las
+    // reconexiones — reloadHandler(true) reemplaza el socket y los listeners
+    // viejos mueren con él; este handler sí se re-registra en cada socket nuevo.
+    if (update.connection) estadoConexionMain = update.connection
     if (isNewLogin) conn.isInit = true
     const code = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.output?.payload?.statusCode
     if (code && code !== DisconnectReason.loggedOut && conn?.ws.socket == null) {
@@ -244,8 +248,36 @@ async function connectionUpdate(update) {
     }
     let reason = new Boom(lastDisconnect?.error)?.output?.statusCode
     if (connection === "close") {
-        if ([401, 440, 428, 405].includes(reason)) {
-            console.log(chalk.rgb(220, 20, 60)(`→ (${code}) › Cierra la session Principal.`))
+        // FIX: sesión invalidada/expirada por WhatsApp (loggedOut 401, forbidden 403,
+        // methodNotAllowed 405, multideviceMismatch 411). Antes solo se reconectaba
+        // con LA MISMA sesión muerta → bucle infinito sin QR ni código ("el bot
+        // queda ahí y no da code"). Ahora se limpia Sessions/ (solo archivos .json
+        // de la raíz; las carpetas de sub-bots no se tocan) y el proceso se renace
+        // a sí mismo para volver a entrar al emparejamiento con registered=false.
+        if ([401, 403, 405, 411].includes(reason)) {
+            if (global.__renovandoSesion) return
+            global.__renovandoSesion = true
+            console.log(chalk.rgb(220, 20, 60)(`→ (${reason}) › Sesión inválida/expirada: se limpia y se reinicia el bot para generar un NUEVO código de emparejamiento`))
+            try {
+                for (const f of readdirSync(global.sessions, { withFileTypes: true })) {
+                    if (f.isFile() && f.name.endsWith('.json')) unlinkSync(join(global.sessions, f.name))
+                }
+                console.log(chalk.rgb(220, 20, 60)('→ Sessions/ limpiada. Reiniciando el proceso...'))
+            } catch (e) {
+                console.error('No se pudo limpiar Sessions/:', e.message)
+            }
+            setTimeout(() => {
+                try {
+                    spawn(process.argv[0], process.argv.slice(1), { detached: true, stdio: 'inherit' }).unref()
+                } catch (e) {
+                    console.error('No se pudo relanzar el proceso, arráncalo de nuevo:', e.message)
+                }
+                process.exit(0)
+            }, 1500)
+            return
+        }
+        if (reason === 440) {
+            console.log(chalk.rgb(220, 20, 60)('→ (440) › OTRA instancia está conectada con esta misma sesión: ciérrala (pm2 / pkill) y vuelve a iniciar.'))
         }
         console.log(chalk.rgb(220, 20, 60)("→ Reconectando el Bot Principal..."))
         await global.reloadHandler(true).catch(console.error)
@@ -480,6 +512,9 @@ const connectionOptions = {
 
 global.conn = makeWASocket(connectionOptions)
 conn.ev.on("creds.update", saveCreds)
+// FIX: visibilidad del estado del login — antes un fallo de sesión (o una
+// sesión muerta reintentando en silencio) se veía como silencio total.
+console.log(chalk.rgb(220, 20, 60)(`→ Sesión: ${conn.authState.creds.registered ? 'registrada — conectando con WhatsApp...' : 'sin registrar — iniciando emparejamiento...'}`))
 
 // FIX (emparejamiento por código): requestPairingCode exige la conexión WS
 // ABIERTA — antes se pedía con un setTimeout de 1s, en plena negociación del

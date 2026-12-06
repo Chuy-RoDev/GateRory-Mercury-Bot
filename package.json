@@ -45,6 +45,7 @@
     "performance-now": "^2.1.0",
     "pino": "^10.4.0",
     "qrcode": "^1.5.1",
+    "qs": "^6.17.1",
     "syntax-error": "^1.4.0",
     "url-regex-safe": "^4.0.0",
     "ws": "^8.23.0",

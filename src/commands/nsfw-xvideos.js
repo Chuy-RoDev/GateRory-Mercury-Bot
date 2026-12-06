@@ -1,6 +1,6 @@
 import fetch from 'node-fetch'
 import axios from 'axios'
-import cheerio from 'cheerio'
+import * as cheerio from 'cheerio' // FIX: cheerio 1.2 ya no tiene export default en ESM (solo { load })
 
 // [ CONFIG DEL LOTE ACUMULATIVO ]
 // El usuario responde con números (1, 3, 5...) y las elecciones se acumulan.
