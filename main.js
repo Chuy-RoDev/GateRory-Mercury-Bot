@@ -478,6 +478,37 @@ const connectionOptions = {
 global.conn = makeWASocket(connectionOptions)
 conn.ev.on("creds.update", saveCreds)
 
+// FIX (emparejamiento por código): requestPairingCode exige la conexión WS
+// ABIERTA — antes se pedía con un setTimeout de 1s, en plena negociación del
+// handshake, y moría con "Connection Closed" (428) como rechazo no manejado:
+// sin código, sin reintentos y con el bot colgado en el login. Ahora se
+// rastrea el estado real (connection.update) y se espera a que abra (tope 60s)
+// antes de pedir el código, con 3 reintentos espaciados y catch propio.
+let estadoConexionMain = null
+conn.ev.on('connection.update', (u) => { if (u.connection) estadoConexionMain = u.connection })
+async function pedirCodigoEmparejamiento(conexion, numero) {
+    const t0 = Date.now(), tope = 60000
+    while (estadoConexionMain !== 'open' && Date.now() - t0 < tope) await new Promise(r => setTimeout(r, 250))
+    if (estadoConexionMain !== 'open') throw new Error(`la conexión con WhatsApp no abrió en ${tope / 1000}s — revisa el internet del servidor y vuelve a iniciar`)
+    for (let intento = 1; intento <= 3; intento++) {
+        try {
+            let codeBot = await conexion.requestPairingCode(numero)
+            codeBot = codeBot.match(/.{1,4}/g)?.join("-") || codeBot
+            console.log(chalk.rgb(220, 20, 60)('🔐 CÓDIGO GENERADO'))
+            console.log(chalk.rgb(180, 20, 20)('──────────────────────────'))
+            console.log(chalk.rgb(220, 20, 60)('╔══════════════════════╗'))
+            console.log(chalk.rgb(220, 20, 60)('║       ' + codeBot + '       ║'))
+            console.log(chalk.rgb(220, 20, 60)('╚══════════════════════╝'))
+            console.log(chalk.rgb(180, 20, 20)('──────────────────────────'))
+            return
+        } catch (e) {
+            console.error(chalk.rgb(220, 20, 60)(`✗ intento ${intento}/3 del código falló: ${e?.message || e}`))
+            if (intento < 3) await new Promise(r => setTimeout(r, 3000))
+        }
+    }
+    throw new Error('no se pudo generar el código de emparejamiento tras 3 intentos — reinicia el bot para volver a intentarlo')
+}
+
 if (!existsSync(credsFile)) {
     if (opcion === '2' || methodCode) {
         opcion = '2'
@@ -495,17 +526,12 @@ if (!existsSync(credsFile)) {
                 } while (!await isValidPhoneNumber(phoneNumber))
                 rl.close()
                 addNumber = phoneNumber.replace(/\D/g, '')
-                setTimeout(async () => {
-                    let codeBot = await conn.requestPairingCode(addNumber)
-                    codeBot = codeBot.match(/.{1,4}/g)?.join("-") || codeBot
-                    console.log(chalk.rgb(220, 20, 60)('🔐 CÓDIGO GENERADO'))
-                    console.log(chalk.rgb(180, 20, 20)('──────────────────────────'))
-                    console.log(chalk.rgb(220, 20, 60)('╔══════════════════════╗'))
-                    console.log(chalk.rgb(220, 20, 60)('║       ' + codeBot + '       ║'))
-                    console.log(chalk.rgb(220, 20, 60)('╚══════════════════════╝'))
-                    console.log(chalk.rgb(180, 20, 20)('──────────────────────────'))
-                }, 1000)
             }
+            // FIX: el código se pide SIEMPRE (cuando botNumber ya venía definido
+            // esta rama nunca lo pedía) y SOLO con la conexión abierta, con catch
+            // propio — nada de rechazos sin manejar colgando el login.
+            pedirCodigoEmparejamiento(conn, addNumber)
+                .catch(e => console.error(chalk.rgb(220, 20, 60)('✗ emparejamiento: ' + (e?.message || e))))
         }
     }
 }
