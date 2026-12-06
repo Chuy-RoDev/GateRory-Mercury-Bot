@@ -419,7 +419,10 @@ let opcion
 
 if (methodCodeQR) opcion = '1'
 
-if (!methodCodeQR && !methodCode && !existsSync(credsFile)) {
+// FIX: el menú no puede depender de la EXISTENCIA de creds.json — Baileys crea
+// ese archivo en el primer handshake aunque el login nunca se complete. La
+// condición real de "sesión sin registrar" es creds.registered.
+if (!methodCodeQR && !methodCode && !state.creds.registered) {
     do {
         console.log('')
         console.log(chalk.rgb(220, 20, 60)('   ¿Cómo quieres conectar?'))
@@ -487,10 +490,16 @@ conn.ev.on("creds.update", saveCreds)
 let estadoConexionMain = null
 conn.ev.on('connection.update', (u) => { if (u.connection) estadoConexionMain = u.connection })
 async function pedirCodigoEmparejamiento(conexion, numero) {
-    const t0 = Date.now(), tope = 60000
-    while (estadoConexionMain !== 'open' && Date.now() - t0 < tope) await new Promise(r => setTimeout(r, 250))
-    if (estadoConexionMain !== 'open') throw new Error(`la conexión con WhatsApp no abrió en ${tope / 1000}s — revisa el internet del servidor y vuelve a iniciar`)
+    const esperarAbierta = async (topeMs) => {
+        const t0 = Date.now()
+        while (estadoConexionMain !== 'open' && Date.now() - t0 < topeMs) await new Promise(r => setTimeout(r, 250))
+        return estadoConexionMain === 'open'
+    }
+    if (!await esperarAbierta(60000)) throw new Error('la conexión con WhatsApp no abrió en 60s — revisa el internet del servidor y vuelve a iniciar')
     for (let intento = 1; intento <= 3; intento++) {
+        // entre intentos: WhatsApp pudo cerrar la conexión tras un fallo —
+        // espera a que Baileys la reabra antes de pedir el código otra vez
+        if (intento > 1 && !await esperarAbierta(20000)) break
         try {
             let codeBot = await conexion.requestPairingCode(numero)
             codeBot = codeBot.match(/.{1,4}/g)?.join("-") || codeBot
@@ -509,10 +518,14 @@ async function pedirCodigoEmparejamiento(conexion, numero) {
     throw new Error('no se pudo generar el código de emparejamiento tras 3 intentos — reinicia el bot para volver a intentarlo')
 }
 
-if (!existsSync(credsFile)) {
-    if (opcion === '2' || methodCode) {
-        opcion = '2'
-        if (!conn.authState.creds.registered) {
+// FIX: la sesión sin registrar se detecta por creds.registered, NO por la
+// existencia de creds.json — Baileys escribe ese archivo en el primer handshake
+// y el propio requestPairingCode lo escribe ANTES de pedir el código: tras
+// cualquier intento fallido el archivo ya existía y este bloque quedaba
+// saltado para siempre (sin código, sin QR, bot mudo en el login).
+if (opcion === '2' || methodCode) {
+    opcion = '2'
+    if (!conn.authState.creds.registered) {
             let addNumber
             if (!!phoneNumber) {
                 addNumber = String(phoneNumber).replace(/[^0-9]/g, '')
@@ -533,7 +546,6 @@ if (!existsSync(credsFile)) {
             pedirCodigoEmparejamiento(conn, addNumber)
                 .catch(e => console.error(chalk.rgb(220, 20, 60)('✗ emparejamiento: ' + (e?.message || e))))
         }
-    }
 }
 
 process.on('uncaughtException', console.error)
