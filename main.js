@@ -219,6 +219,7 @@ async function connectionUpdate(update) {
     // reconexiones — reloadHandler(true) reemplaza el socket y los listeners
     // viejos mueren con él; este handler sí se re-registra en cada socket nuevo.
     if (update.connection) estadoConexionMain = update.connection
+    if (update.qr) global.__qrListo = true
     if (isNewLogin) conn.isInit = true
     const code = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.output?.payload?.statusCode
     if (code && code !== DisconnectReason.loggedOut && conn?.ws.socket == null) {
@@ -249,32 +250,35 @@ async function connectionUpdate(update) {
     let reason = new Boom(lastDisconnect?.error)?.output?.statusCode
     if (connection === "close") {
         // FIX: sesión invalidada/expirada por WhatsApp (loggedOut 401, forbidden 403,
-        // methodNotAllowed 405, multideviceMismatch 411). Antes solo se reconectaba
-        // con LA MISMA sesión muerta → bucle infinito sin QR ni código ("el bot
-        // queda ahí y no da code"). Ahora se limpia Sessions/ (solo archivos .json
-        // de la raíz; las carpetas de sub-bots no se tocan) y el proceso se renace
-        // a sí mismo para volver a entrar al emparejamiento con registered=false.
+        // methodNotAllowed 405, multideviceMismatch 411). Solo se limpia y renace si
+        // la sesión ESTABA registrada (sesión muerta real). Con una sesión SIN
+        // registrar esos códigos son rechazos del registro (p. ej. librería vieja
+        // vs protocolo nuevo de WhatsApp): limpiar no ayuda — se reconecta y el
+        // aviso dice qué revisar.
         if ([401, 403, 405, 411].includes(reason)) {
-            if (global.__renovandoSesion) return
-            global.__renovandoSesion = true
-            console.log(chalk.rgb(220, 20, 60)(`→ (${reason}) › Sesión inválida/expirada: se limpia y se reinicia el bot para generar un NUEVO código de emparejamiento`))
-            try {
-                for (const f of readdirSync(global.sessions, { withFileTypes: true })) {
-                    if (f.isFile() && f.name.endsWith('.json')) unlinkSync(join(global.sessions, f.name))
-                }
-                console.log(chalk.rgb(220, 20, 60)('→ Sessions/ limpiada. Reiniciando el proceso...'))
-            } catch (e) {
-                console.error('No se pudo limpiar Sessions/:', e.message)
-            }
-            setTimeout(() => {
+            if (conn?.authState?.creds?.registered) {
+                if (global.__renovandoSesion) return
+                global.__renovandoSesion = true
+                console.log(chalk.rgb(220, 20, 60)(`→ (${reason}) › Sesión inválida/expirada: se limpia y se reinicia el bot para generar un NUEVO código de emparejamiento`))
                 try {
-                    spawn(process.argv[0], process.argv.slice(1), { detached: true, stdio: 'inherit' }).unref()
+                    for (const f of readdirSync(global.sessions, { withFileTypes: true })) {
+                        if (f.isFile() && f.name.endsWith('.json')) unlinkSync(join(global.sessions, f.name))
+                    }
+                    console.log(chalk.rgb(220, 20, 60)('→ Sessions/ limpiada. Reiniciando el proceso...'))
                 } catch (e) {
-                    console.error('No se pudo relanzar el proceso, arráncalo de nuevo:', e.message)
+                    console.error('No se pudo limpiar Sessions/:', e.message)
                 }
-                process.exit(0)
-            }, 1500)
-            return
+                setTimeout(() => {
+                    try {
+                        spawn(process.argv[0], process.argv.slice(1), { detached: true, stdio: 'inherit' }).unref()
+                    } catch (e) {
+                        console.error('No se pudo relanzar el proceso, arráncalo de nuevo:', e.message)
+                    }
+                    process.exit(0)
+                }, 1500)
+                return
+            }
+            console.log(chalk.rgb(220, 20, 60)(`→ (${reason}) › WhatsApp rechazó el registro de la sesión nueva — reintentando (si persiste, actualiza Baileys: el protocolo cambió)`))
         }
         if (reason === 440) {
             console.log(chalk.rgb(220, 20, 60)('→ (440) › OTRA instancia está conectada con esta misma sesión: ciérrala (pm2 / pkill) y vuelve a iniciar.'))
@@ -304,11 +308,14 @@ global.reloadHandler = async function (restatConn) {
         isInit = true
     }
     if (!isInit) {
-        conn.ev.off('messages.upsert', conn.handler)
-        conn.ev.off('messages.upsert', conn.muteHandler)
-        conn.ev.off('connection.update', conn.connectionUpdate)
-        conn.ev.off('creds.update', conn.credsUpdate)
-        conn.ev.off('group-participants.update', conn.antiraidHandler)
+        // FIX: con el binding temprano de connectionUpdate, al llegar aquí los
+        // handlers de mensajes aún no existen — EventEmitter.off con undefined
+        // lanza TypeError. Guardas para que el rebinding sea seguro siempre.
+        if (conn.handler) conn.ev.off('messages.upsert', conn.handler)
+        if (conn.muteHandler) conn.ev.off('messages.upsert', conn.muteHandler)
+        if (conn.connectionUpdate) conn.ev.off('connection.update', conn.connectionUpdate)
+        if (conn.credsUpdate) conn.ev.off('creds.update', conn.credsUpdate)
+        if (conn.antiraidHandler) conn.ev.off('group-participants.update', conn.antiraidHandler)
     }
     conn.handler = handler.bind(global.conn)
     conn.connectionUpdate = connectionUpdate.bind(global.conn)
@@ -510,8 +517,19 @@ const connectionOptions = {
     qrTimeout: 60000,
 }
 
+// FIX (bug principal del "no da code"): con sesión SIN registrar, WhatsApp
+// completa el handshake y CIERRA la primera conexión en ~2-3s (ciclo 515 del
+// registro). Si el usuario tarda en escribir el número, el binding de
+// connectionUpdate del final de main.js corre DESPUÉS de ese cierre: quedó
+// sin manejar → sin reconexión → sin qr → sin código para siempre. Se vincula
+// INMEDIATAMENTE tras crear el socket (verificado en sandbox: el ciclo completo
+// connecting→close ocurre antes del prompt del número).
+let isInit = true
 global.conn = makeWASocket(connectionOptions)
 conn.ev.on("creds.update", saveCreds)
+conn.connectionUpdate = connectionUpdate.bind(global.conn)
+conn.ev.on('connection.update', conn.connectionUpdate)
+isInit = false // el reloadHandler() del final hará off()+on(): sin duplicados
 // FIX: visibilidad del estado del login — antes un fallo de sesión (o una
 // sesión muerta reintentando en silencio) se veía como silencio total.
 console.log(chalk.rgb(220, 20, 60)(`→ Sesión: ${conn.authState.creds.registered ? 'registrada — conectando con WhatsApp...' : 'sin registrar — iniciando emparejamiento...'}`))
@@ -523,20 +541,34 @@ console.log(chalk.rgb(220, 20, 60)(`→ Sesión: ${conn.authState.creds.register
 // rastrea el estado real (connection.update) y se espera a que abra (tope 60s)
 // antes de pedir el código, con 3 reintentos espaciados y catch propio.
 let estadoConexionMain = null
-conn.ev.on('connection.update', (u) => { if (u.connection) estadoConexionMain = u.connection })
+// FIX (la causa real del "no da code"): una sesión SIN REGISTRAR nunca llega a
+// connection === 'open' — Baileys solo emite 'open' tras completar el ENLACE
+// (socket.js:765, después del pairing). El momento en que la conexión está
+// LISTA para pedir el código es el primer evento qr (socket.js:721: handshake
+// completo y el servidor esperando el registro). Esperar 'open' garantizaba el
+// timeout de 60s y que el código jamás se generara.
+conn.ev.on('connection.update', (u) => {
+    if (u.connection) estadoConexionMain = u.connection
+    if (u.qr) global.__qrListo = true
+})
 async function pedirCodigoEmparejamiento(conexion, numero) {
-    const esperarAbierta = async (topeMs) => {
+    const esperarLista = async (topeMs) => {
         const t0 = Date.now()
-        while (estadoConexionMain !== 'open' && Date.now() - t0 < topeMs) await new Promise(r => setTimeout(r, 250))
-        return estadoConexionMain === 'open'
+        // lista = primer qr recibido (handshake completo, servidor esperando el
+        // registro) o, en una sesión ya autenticada, connection === 'open'
+        while (!(global.__qrListo || estadoConexionMain === 'open') && Date.now() - t0 < topeMs) await new Promise(r => setTimeout(r, 250))
+        return !!(global.__qrListo || estadoConexionMain === 'open')
     }
-    if (!await esperarAbierta(60000)) throw new Error('la conexión con WhatsApp no abrió en 60s — revisa el internet del servidor y vuelve a iniciar')
+    if (!await esperarLista(60000)) throw new Error('la conexión con WhatsApp no completó el handshake en 60s — revisa el internet del servidor y vuelve a iniciar')
     for (let intento = 1; intento <= 3; intento++) {
         // entre intentos: WhatsApp pudo cerrar la conexión tras un fallo —
         // espera a que Baileys la reabra antes de pedir el código otra vez
-        if (intento > 1 && !await esperarAbierta(20000)) break
+        if (intento > 1 && !await esperarLista(20000)) break
         try {
-            let codeBot = await conexion.requestPairingCode(numero)
+            // SIEMPRE sobre el socket vivo actual: el socket inicial muere en el
+            // ciclo 515 y connectionUpdate crea uno nuevo — el código debe salir
+            // por el socket que está en el flujo de registro
+            let codeBot = await global.conn.requestPairingCode(numero)
             codeBot = codeBot.match(/.{1,4}/g)?.join("-") || codeBot
             console.log(chalk.rgb(220, 20, 60)('🔐 CÓDIGO GENERADO'))
             console.log(chalk.rgb(180, 20, 20)('──────────────────────────'))
@@ -588,7 +620,6 @@ process.on('unhandledRejection', (reason, promise) => {
     console.error("Rechazo no manejado detectado:", reason)
 })
 
-let isInit = true
 const HandlerImport = await import('./src/Rory-Mercury.js')
 let handler = HandlerImport.handler
 
