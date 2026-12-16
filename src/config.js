@@ -115,8 +115,8 @@ global.author = "© made by Arlette Xz"
 global.etiqueta = "Arlette-Xz, Modeado por Pérez/Chuy"
 global.currency = "Soul-Coins 🖤"
 
-// Link del repositorio base original
-global.linkrepo = "https://github.com/Arlette-Xz/Shiroko-Bot/"
+// Link del repositorio de este bot (el de la base original vive en creditos.js)
+global.linkrepo = "https://github.com/Chuy-RoDev/GateRory-Mercury-Bot"
 
 // ─────────────────────────────
 //  IMÁGENES DEL BOT
@@ -147,7 +147,7 @@ global.welcomeConfig = {
 global.canalNombre = "✰ 𝗠𝗶𝗱𝗻𝗶𝗴𝗵𝘁 𝗦𝗼𝗰𝗶𝗲𝘁𝘆 - 𝗢𝗳𝗶𝗰𝗶𝗮𝗹 𝗖𝗵𝗮𝗻𝗻𝗲𝗹"
 global.group = "https://chat.whatsapp.com/IvoOUwblfUhLPGTO4uN1z2"
 global.channel = ""
-global.github = "https://github.com/Arlette-Xz/Shiroko-Bot"
+global.github = "https://github.com/Chuy-RoDev/GateRory-Mercury-Bot"
 global.gmail = "arlette.x7z@gmail.com"
 global.ch = {
     ch1: "120363403176894973@newsletter"

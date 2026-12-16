@@ -12,7 +12,7 @@ const ownerDigits = (Array.isArray(global.owner) ? global.owner : [])
 
 let handler = async (m, { conn, command, usedPrefix, text }) => {
     try {
-        let nombreBot = global.botname || 'Shiroko'
+        let nombreBot = global.botname || 'Rory Mercury'
 
         const myDigits = digits(conn.user?.id || conn.user?.jid)
         const permitidos = new Set(ownerDigits)

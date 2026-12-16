@@ -1,5 +1,5 @@
 // ============================================================
-// SHIROKO — LIMPIADOR DE DUPLICADOS
+// RORY — LIMPIADOR DE DUPLICADOS
 // Detecta y elimina personajes duplicados en characters.json
 // Uso: node dedup.js
 // ============================================================

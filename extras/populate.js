@@ -1161,7 +1161,7 @@ const SERIES = [
 async function main() {
     console.clear()
     console.log('\n╔════════════════════════════════════════════╗')
-    console.log('║   🎮 SHIROKO — POBLADOR v2.1 (ADVANCED) 🎮 ║')
+    console.log('║   🎮 RORY — POBLADOR v2.1 (ADVANCED) 🎮 ║')
     console.log('║   Gacha Character Database Builder v2.1    ║')
     console.log('╚════════════════════════════════════════════╝\n')
 

@@ -626,9 +626,9 @@ let handler = HandlerImport.handler
 _quickTest().catch(console.error)
 
 // FIX: la reconexión de Sub-Bots la maneja index.js con la ruta correcta.
-// Este bloque dependía de global.shirokoJadibts (variable nunca definida en config.js,
-// así que era código muerto) y además construía una ruta inexistente al hacer
-// join(__dirname, './' + ruta_absoluta). Aquí solo dejamos la ruta bien puesta.
+// Este bloque dependía de un global del bot base (variable nunca definida en
+// config.js, así que era código muerto) y además construía una ruta inexistente
+// al hacer join(__dirname, './' + ruta_absoluta). Aquí solo dejamos la ruta bien puesta.
 global.rutaJadiBot = global.jadi
 
 if (!global.opts['test']) {

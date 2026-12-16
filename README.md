@@ -1,6 +1,6 @@
 <h1 align="center">🖤 Rory Mercury Bot</h1>
 
-<p align="center"><i>Versión mejorada y personalizada de Shiroko-Bot con temática gótica de Rory Mercury</i></p>
+<p align="center"><i>Bot de WhatsApp con temática gótica de Rory Mercury — versión mejorada y personalizada (base original en Créditos)</i></p>
 
 <p align="center">
   <img src="./src/RoryMercury.jpg" width="100%"/>

@@ -91,8 +91,8 @@ function cleanInactiveSessions() {
 }
 
 export async function roryJadiBot(options) {
-    const { pathSubBot, pathshirokoJadiBot, m, conn, args, usedPrefix, command, fromCommand } = options
-    const sessionPath = pathSubBot || pathshirokoJadiBot || options.pathRoryJadiBot
+    const { pathSubBot, pathRoryJadiBot, m, conn, args, usedPrefix, command, fromCommand } = options
+    const sessionPath = pathSubBot || pathRoryJadiBot || options.pathRoryJadiBot
     const mcode = command === 'code' || (args && args.includes('--code'))
 
     const realSender = await resolveRealJid(conn, m?.chat, m?.sender)
