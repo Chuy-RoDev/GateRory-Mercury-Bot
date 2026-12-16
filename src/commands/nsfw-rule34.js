@@ -14,6 +14,7 @@
 import {
     fetchPosts, suggestTags, resolverTag, buscar, enviar, pedirGrupo, setSesion, delSesionFlexible,
     getSesionFlexible, manejarRespuesta, esTagProhibido,
+    parsearLista, limpiarLinea, parsearOpcionesLista, iniciarLista,
     resumenTag, textoFormato, textoTags, CAPS, PAGINA
 } from '../../lib/r34flow.js'
 
@@ -48,8 +49,33 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
     //    variante de JID del chat: @s.whatsapp.net o @lid) ──
     delSesionFlexible(m)
 
+    // ── /r34 lista — modo simple (pedido del dueño): lista vertical de
+    //    personajes → se manda TODO seguido, sin confirmaciones. Opciones en
+    //    la misma línea: videos|imagenes|mixto [N] y "cada Xm". ──
+    if (/^listas?$/.test((args?.[0] || '').toLowerCase())) {
+        if (!esPrivado) return m.reply(`ꕤ La lista se maneja en *privado* — ahí no saturamos grupos.\n> Escríbeme al privado: *${usedPrefix}r34 lista*`)
+        const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const reLista = new RegExp(`^\\s*${esc(usedPrefix)}\\s*${esc(command)}\\s*listas?\\b`, 'i')
+        const { tipo, cantidad, intervaloMs, texto } = parsearOpcionesLista(String(m.text || '').replace(reLista, ''))
+        const lineas = texto ? parsearLista(texto) : null
+        if (lineas) return await iniciarLista(conn, m, lineas, { formato: { tipo, cantidad }, intervaloMs })
+        if (!texto) {
+            setSesion(m.chat, { paso: 'esperarlista', dueno: m.sender, opts: { formato: { tipo, cantidad }, intervaloMs } })
+            await m.react('📋')
+            return m.reply(`ꕤ Manda la lista: *una línea por personaje*\n\nHoshimi Miyabi\nJane Doe\nKomi Shouko\n\n> Con numeración (1. 2.), viñetas (- •) o emojis también vale — lo suelto se salta solo.\n> Con opciones de una: *${usedPrefix + command} lista videos 30 cada 5m*\n> Tienes *10 minutos* para pegarla · (*cancelar* para salir)`)
+        }
+        // pegó texto pero no cuadra como lista: 1 tag → búsqueda normal; más → error claro
+        const utiles = texto.split('\n').map(limpiarLinea).filter(Boolean)
+        if (utiles.length === 1) {
+            args = [utiles[0].replace(/\s+/g, '_')]
+        } else {
+            await m.react('❌')
+            return m.reply(`ꕤ Eso no me sirve como lista...\n> Una línea por personaje (máx *25*) y con nombres de verdad:\nHoshimi Miyabi\nJane Doe`)
+        }
+    }
+
     if (!args[0]) {
-        return m.reply(`Esto... ¿Realmente quieres que haga esto?... *Pervertido.*\n\n> *Ejemplos:*\n*${usedPrefix + command} mika_misono* → te pregunto: ¿videos, imágenes o mixto?\n*${usedPrefix + command} mika_misono video 50* → directo solo vídeos\n*${usedPrefix + command} mika_misono imagen 20* → directo solo imágenes\n*${usedPrefix + command} mika_misono mix 10* → directo mixto\n\n> Tip: los tags van con _ en vez de espacios.`)
+        return m.reply(`Esto... ¿Realmente quieres que haga esto?... *Pervertido.*\n\n> *Ejemplos:*\n*${usedPrefix + command} mika_misono* → te pregunto: ¿videos, imágenes o mixto?\n*${usedPrefix + command} mika_misono video 50* → directo solo vídeos\n*${usedPrefix + command} mika_misono imagen 20* → directo solo imágenes\n*${usedPrefix + command} mika_misono mix 10* → directo mixto\n*${usedPrefix + command} lista* → pegas una lista (una línea por personaje) y los mando TODOS seguidos\n\n> Tip: los tags van con _ en vez de espacios.`)
     }
 
     const rawInput = args.join(' ')
