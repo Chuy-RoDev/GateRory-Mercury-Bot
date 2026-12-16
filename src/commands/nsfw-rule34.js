@@ -13,7 +13,7 @@
 //               el comando, funciona aunque el before no se llegue a ejecutar)
 import {
     fetchPosts, suggestTags, resolverTag, buscar, enviar, pedirGrupo, setSesion, delSesionFlexible,
-    getSesionFlexible, manejarRespuesta,
+    getSesionFlexible, manejarRespuesta, esTagProhibido,
     resumenTag, textoFormato, textoTags, CAPS, PAGINA
 } from '../../lib/r34flow.js'
 
@@ -75,6 +75,14 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
         if (soloUnderscores || !cleanTag) {
             await m.react('❌')
             return m.reply(`Ese tag no me sirve... escribe algo con letras, *Pervertido.*`)
+        }
+
+        // BLOQUEO DURO (menores/prohibido): se responde ANTES de tocar la API.
+        // El mismo motor bloquea buscar/resolver/autocompletar/lista/cola —
+        // esto solo pone el mensaje claro de entrada.
+        if (esTagProhibido(cleanTag)) {
+            await m.react('🚫')
+            return m.reply(`ꕤ *No.* *"${cleanTag}"* está bloqueado — contenido de menores o prohibido no lo toco ni por error.\n> Este filtro NO se apaga: vale para el comando, la lista, la cola y el autocomplete.`)
         }
 
         // ── DIRECTOS: /r34 tag video|imagen|mix [N] (o /r34vid tag) ──
