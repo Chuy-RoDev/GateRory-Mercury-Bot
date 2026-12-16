@@ -1,10 +1,10 @@
 // /s · /sticker · /stiker — UNIFICADO (todos los modos viven aquí y comparten
 // el mismo flujo: descarga → detecta modo → lib/sticker.js → envío). Los modos
-// con audio (/s, /saudio, /sfull, /shd) comparten la escalera del motor y solo
-// cambian sus constantes (techo de segundos, piso de fps, resoluciones).
+// con audio (/s, /saudio, /sfull, /shd, /smax) comparten la escalera del motor
+// y solo cambian sus constantes (techo de segundos, piso de fps, resoluciones).
 // Combina: marca personalizada con • o |, soporte de URLs, alias 'stiker',
 // ruta rápida webp con addExif y reacciones.
-import { sticker, addExif, stickerConAudio, stickerConAudioCompleto, videoTieneAudio, enviarStickerConAudio, diagnosticoFfmpeg } from '../../lib/sticker.js'
+import { sticker, addExif, stickerConAudio, stickerConAudioCompleto, stickerConAudioMax, stickerMaxMudo, stickerMaxEstatico, videoTieneAudio, enviarStickerConAudio, diagnosticoFfmpeg } from '../../lib/sticker.js'
 import uploadFile from '../../lib/uploadFile.js'
 import uploadImage from '../../lib/uploadImage.js'
 import { webp2png } from '../../lib/webp2mp4.js'
@@ -36,6 +36,10 @@ let handler = async (m, { conn, args, command }) => {
     // comando a minúsculas — /StickerFull funciona.
     const cmdNombre = (command || '').toLowerCase()
     const modoFull = cmdNombre === 'sfull' || cmdNombre === 'stickerfull'
+    // /smax — máxima calidad (spec del owner): la calidad y la resolución JAMÁS
+    // se bajan; lo único que cede son los fps. Sticker con audio: > 10s → EXACTO
+    // 10s; más corto → completo.
+    const modoMax = cmdNombre === 'smax' || cmdNombre === 'stickermax'
 
     try {
         const q = m.quoted ? m.quoted : m
@@ -53,7 +57,7 @@ let handler = async (m, { conn, args, command }) => {
                 await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
                 return await conn.sendMessage(m.chat, { react: { text: '✔️', key: m.key } })
             }
-            return conn.reply(m.chat, 'ꕤ Envía o cita una imagen, video o sticker para hacer sticker.\n> También acepta un *URL* de imagen: *' + (m.usedPrefix || '.') + 's https://...*.jpg\n> Y marca personalizada: *.s pack • autor*\n> Los *videos con audio* salen COMPLETOS (hasta 30s) con su sonido: *.s <video> mudo* para el clásico silencioso\n> Modos: *.s* / *.saudio* = video completo con audio a fps NATIVOS (lógica *.shd*) · *.sfull* = 30s COMPLETOS: fps 60→48, calidad 80→65, resolución 512→128 gradual · *.shd* = máxima calidad: fps intactos, calidad hasta 80, resolución hasta 256', m)
+            return conn.reply(m.chat, 'ꕤ Envía o cita una imagen, video o sticker para hacer sticker.\n> También acepta un *URL* de imagen: *' + (m.usedPrefix || '.') + 's https://...*.jpg\n> Y marca personalizada: *.s pack • autor*\n> Los *videos con audio* salen COMPLETOS (hasta 30s) con su sonido: *.s <video> mudo* para el clásico silencioso\n> Modos: *.s* / *.saudio* = video completo con audio a fps NATIVOS (lógica *.shd*) · *.sfull* = 30s COMPLETOS: fps 60→48, calidad 80→65, resolución 512→128 gradual · *.shd* = máxima calidad: fps intactos, calidad hasta 80, resolución hasta 256 · *.smax* = CALIDAD AL TOPE: ni calidad ni resolución se bajan JAMÁS (solo ceden fps si hace falta) y el audio queda con techo de *10s exactos*', m)
         }
 
         if (sonidoPedido && /image|webp/i.test(mime)) {
@@ -62,8 +66,8 @@ let handler = async (m, { conn, args, command }) => {
 
         // El límite de 15s solo aplica al sticker *mudo* clásico: los modos con
         // sonido toman los primeros 30s del video, así que videos largos también
-        // se convierten.
-        if (/video/.test(mime) && (q.msg || q).seconds > 15 && mudoPedido) {
+        // se convierten. /smax no lo necesita: recorta SOLO a 10s por su cuenta.
+        if (/video/.test(mime) && (q.msg || q).seconds > 15 && mudoPedido && !modoMax) {
             return conn.reply(m.chat, 'ꕤ Para sticker *mudo* el video no puede durar más de 15 segundos.', m)
         }
 
@@ -79,6 +83,8 @@ let handler = async (m, { conn, args, command }) => {
         const author = marca[1] || authorDefecto
 
         let stiker
+        let causaSonido = null
+        let causaMax = null
         if (/webp/i.test(mime)) {
             // Ruta rápida: solo cambiar pack/autor sin re-encodar
             stiker = await addExif(buffer, pack, author).catch(() => null)
@@ -98,9 +104,9 @@ let handler = async (m, { conn, args, command }) => {
                 if (vaConSonido) {
                     // /sfull usa SU escalera del spec (fps 60→48, calidad
                     // 80→65, res 512→128); /s, /saudio y /shd la variante
-                    // premium (fps nativos, calidad hasta 80, res hasta 256)
-                    const fnAudio = modoFull ? stickerConAudioCompleto : stickerConAudio
-                    let causaSonido = null
+                    // premium (fps nativos, calidad hasta 80, res hasta 256);
+                    // /smax fija calidad y resolución al MÁXIMO (solo ceden fps)
+                    const fnAudio = modoFull ? stickerConAudioCompleto : modoMax ? stickerConAudioMax : stickerConAudio
                     const conSonido = await fnAudio(buffer).catch((e) => {
                         causaSonido = e?.message || String(e)
                         console.error('Sticker con sonido:', e)
@@ -114,10 +120,23 @@ let handler = async (m, { conn, args, command }) => {
                     }
                 }
             }
-            // 1) Conversión local con ffmpeg (sticker clásico, sin audio)
-            stiker = await sticker(buffer, false, pack, author).catch(() => null)
+            // 1) Conversión local. /smax tiene ruta propia: imágenes y webp a
+            // calidad 100 sin escalera; videos mudos a mp4 con calidad 90 y
+            // 512px FIJAS (solo ceden fps). El resto, la clásica con ffmpeg.
+            if (modoMax) {
+                stiker = await (/video/i.test(mime)
+                    ? stickerMaxMudo(buffer, false)
+                    : stickerMaxEstatico(buffer, false, pack, author)
+                ).catch((e) => {
+                    causaMax = e?.message || String(e)
+                    console.error('Sticker /smax:', e)
+                    return null
+                })
+            } else {
+                stiker = await sticker(buffer, false, pack, author).catch(() => null)
+            }
             // 2) Respaldo: subir a servidor web y convertir allá
-            if (!stiker) {
+            if (!stiker && !modoMax) {
                 const out = /image/g.test(mime)
                     ? await uploadImage(buffer).catch(() => null)
                     : await uploadFile(buffer).catch(() => null)
@@ -131,6 +150,7 @@ let handler = async (m, { conn, args, command }) => {
             // con sonido y ffmpeg solo se señala si de verdad no responde.
             const diag = diagnosticoFfmpeg()
             let detalle = 'ꕤ No se pudo crear el sticker.'
+            if (causaMax) detalle += `\n> Causa (/smax): *${causaMax}*`
             if (causaSonido) detalle += `\n> Causa (modo con sonido): *${causaSonido}*`
             if (diag.ffmpeg) detalle += `\n> ffmpeg OK en el bot: ${diag.version || '(sin versión)'}`
             else detalle += '\n> ffmpeg NO responde en este entorno — instala ffmpeg: *pkg install ffmpeg* (Termux) o *sudo apt install ffmpeg* (Linux).'
@@ -146,9 +166,9 @@ let handler = async (m, { conn, args, command }) => {
     }
 }
 
-handler.help = ['sticker <img|url>', 'stiker', 's|saudio <video> — completo con audio, fps nativos', 'sfull <video> — 30s completos: fps 60→48, calidad 80→65, res 512→128 gradual', 'shd|saudiohd <video> — máxima calidad: fps intactos, calidad→80, res→256']
+handler.help = ['sticker <img|url>', 'stiker', 's|saudio <video> — completo con audio, fps nativos', 'sfull <video> — 30s completos: fps 60→48, calidad 80→65, res 512→128 gradual', 'shd|saudiohd <video> — máxima calidad: fps intactos, calidad→80, res→256', 'smax <img|video> — CALIDAD AL TOPE: ni calidad ni resolución bajan JAMÁS (solo ceden fps); audio con techo de 10s exactos']
 handler.tags = ['stickers']
-handler.command = ['s', 'sticker', 'stiker', 'saudio', 'sfull', 'stickerfull', 'shd', 'stickerhd', 'saudiohd']
+handler.command = ['s', 'sticker', 'stiker', 'saudio', 'sfull', 'stickerfull', 'shd', 'stickerhd', 'saudiohd', 'smax', 'stickermax']
 handler.register = true
 
 export default handler
