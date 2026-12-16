@@ -8,6 +8,9 @@ import { manejarRespuesta } from '../../lib/r34flow.js'
 
 export async function before(m, { conn }) {
     if (!m?.text || m.fromMe || !m.chat) return
+    // el socket vivo se registra para las colas: tras un reinicio, las colas
+    // guardadas en tmp/r34_colas.json se re-programan con este conn
+    if (conn) global.__r34conector = conn
     try {
         await manejarRespuesta(conn, m, m.text)
     } catch { /* nunca rompe el flujo de otros plugins */ }
