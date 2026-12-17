@@ -1,18 +1,19 @@
 // /r34 — REHECHO DESDE 0 (v2). La idea del dueño:
-//   · /r34 <tag>            → pregunta ¿videos, imágenes o mixto? (menú)
-//   · /r34 <tag> video [N]  → directo VIDEOS (máx 50; aliases r34vid/rule34vid/rulevid)
-//   · /r34 <tag> imagen [N] → directo IMÁGENES (máx 50)
-//   · /r34 <tag> mix [N]    → directo MIXTO (máx 25 de cada)
-//   · 0 resultados          → lista de tags parecidos numerada
+//   · /r34 <tag>            → SIEMPRE se muestra la lista de tags y él elige el
+//                             correcto; después pregunta ¿videos, imágenes o mixto?
+//   · /r34 <tag> video [N]  → elige el tag y sale VIDEOS (máx 50; aliases r34vid/rule34vid/rulevid)
+//   · /r34 <tag> imagen [N] → elige el tag y sale IMÁGENES (máx 50)
+//   · /r34 <tag> mix [N]    → elige el tag y sale MIXTO (máx 25 de cada)
 //   · ANTI-IA               → nada de resultados hechos/tocados por IA
 //   · EN PRIVADO            → el proceso corre completo ANTES de enviar y al
 //                             final eliges a qué grupo mandarlo (0 = este chat)
+//   · /r34 cola cancelar|estado|seguir → control de la cola también con prefijo
 //   · RESPUESTAS con DOS rutas que comparten el motor manejarRespuesta():
 //       RUTA 1: número/respuesta suelta (atendida por _r34flow.js, before)
 //       RUTA 2: */r34 <respuesta>* — ESTE archivo (pasa por el mismo camino que
 //               el comando, funciona aunque el before no se llegue a ejecutar)
 import {
-    fetchPosts, suggestTags, resolverTag, buscar, enviar, pedirGrupo, setSesion, delSesionFlexible,
+    fetchPosts, suggestTags, resolverTag, setSesion, delSesionFlexible,
     getSesionFlexible, manejarRespuesta, esTagProhibido,
     parsearLista, limpiarLinea, parsearOpcionesLista, iniciarWizard,
     resumenTag, textoFormato, textoTags, CAPS, PAGINA
@@ -44,6 +45,14 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
         if (flex?.ses?.paso === 'formato' || flex?.ses?.paso === 'listaformato') {
             if (await manejarRespuesta(conn, m, argumentos)) return
         }
+    }
+    // comandos de la cola ESCRITOS CON PREFIJO: /r34 cola cancelar|estado|seguir
+    // (sin prefijo ya los atiende el before). Antes caían a la búsqueda normal —
+    // "/r34 cola cancelar" acababa buscando tags de "cola_cancelar" — y con el
+    // cambio de JID del chat la cola quedaba sin forma de pararse.
+    if (argumentos && /^(cola(\s+(cancelar?|stop|parar|estado|seguir|reanudar|go))?|(cancelar?|stop|parar)\s+cola)$/i.test(argumentos)) {
+        if (await manejarRespuesta(conn, m, argumentos)) return
+        return m.reply(`ꕤ Sin cola activa aquí...\n> Pega una lista (una línea por tag) para crear una.`)
     }
 
     // ── búsqueda NUEVA: siempre arranca de cero (borra sesiones bajo cualquier
@@ -114,47 +123,39 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
         }
 
         // ── DIRECTOS: /r34 tag video|imagen|mix [N] (o /r34vid tag) ──
+        // Regla del dueño: el tag SIEMPRE se muestra y él elige el correcto —
+        // aunque el nombre tal cual exista (✦). El formato pedido se recuerda
+        // (formatoDirecto) y al elegir el tag se manda con él, sin volver a
+        // preguntar. Si el tag elegido no tiene nada de ese tipo, el motor cae
+        // al menú de formato en vez de matar la búsqueda.
         if (pideVideo || pideImagen || pideMixto) {
             const tipo = pideVideo ? 'video' : pideImagen ? 'imagen' : 'mixto'
             const tope = CAPS[tipo]
             const cantidad = Math.min(N ?? tope, tope)
-            let tagFinal = cleanTag
-            let r = await buscar(tipo, cleanTag, cantidad)
-            if (!r.medias.length) {
-                // AUTORESOLVE: "mavuika" → el tag real "mavuika_(genshin_impact)"
-                const resuelto = await resolverTag(cleanTag)
-                if (resuelto) {
-                    tagFinal = resuelto.tag
-                    r = await buscar(tipo, tagFinal, cantidad)
-                }
-            }
-            if (!r.medias.length) {
+            const directos = await fetchPosts(cleanTag).catch(() => [])
+            const sugeridas = (await suggestTags(cleanTag).catch(() => [])).filter(s => s.tag !== cleanTag)
+            if (!directos.length && !sugeridas.length) {
                 await m.react('❌')
-                const sugerencias = await suggestTags(tagFinal)
-                if (sugerencias.length) {
-                    setSesion(m.chat, { paso: 'tags', tag: tagFinal, tags: sugerencias, count: 0, dueno: m.sender })
-                    await m.react('✔️')
-                    return m.reply(textoTags(tagFinal, sugerencias))
-                }
-                return m.reply(`*Cero ${ceroDe(tipo)} encontrados.* 🦈\nNo hay resultados para "${tagFinal}".\n\n> Tip: con escribir el nombre basta — yo busco el tag real (ej: *mavuika* → *mavuika_(genshin_impact)*).`)
+                return m.reply(`*Cero ${ceroDe(tipo)} encontrados.* 🦈\nNo hay resultados ni tags parecidos para "${cleanTag}".\n\n> Tip: con escribir el nombre basta — yo busco el tag real (ej: *mavuika* → *mavuika_(genshin_impact)*).`)
             }
+            const candidatos = []
+            if (directos.length) candidatos.push({ tag: cleanTag, count: directos.length, directo: true })
+            for (const s of sugeridas) {
+                if (candidatos.length >= 7) break
+                candidatos.push(s)
+            }
+            setSesion(m.chat, { paso: 'tags', tag: cleanTag, tags: candidatos, count: 0, dueno: m.sender, formatoDirecto: { tipo, cantidad } })
             await m.react('✔️')
-            const cap = tipo === 'video'
-                ? `Encontré *${r.videos} vídeo(s)* de *${tagFinal}*... *Pervertido.*`
-                : tipo === 'imagen'
-                    ? `Encontré *${r.imagenes} imágenes* de *${tagFinal}*... *Pervertido.*`
-                    : `Encontré *${r.imagenes} imágenes* y *${r.videos} vídeos* de *${tagFinal}*... *Pervertido.*`
-            // EN PRIVADO: todo el proceso corre antes y al final se elige el grupo
-            if (esPrivado) return await pedirGrupo(conn, m, r.medias, cap)
-            return await enviar(conn, m, r.medias, cap)
+            const pideN = cantidad !== tope ? ` ${cantidad}` : ''
+            return m.reply(textoTags(cleanTag, candidatos, `ꕤ ¿Cuál es el tag correcto de *${cleanTag}*?\n> Al elegirlo lo mando como *${tipo}${pideN}*\n\n`))
         }
 
         // ── DEFAULT (la idea del dueño): /r34 tag → pregunta el formato ──
         // AUTORESOLVE: prueba el tag tal cual y si no da nada busca el tag REAL
-        // del personaje vía autocomplete. Si el tag crudo NO tiene nada útil y
-        // hay varios parecidos → MENÚ DE TAGS CON CONTEOS para que el dueño
-        // elija (el #1 es el que más posts tiene). Si el tag es exacto y
-        // existe → directo al menú de formato, sin pasos de más.
+        // del personaje vía autocomplete. Regla del dueño: el tag SIEMPRE se
+        // muestra y él elige — aunque el nombre tal cual exista. El resuelto va
+        // de #1 (✦ si es el directo) y detrás los parecidos; SOLO con un único
+        // candidato se pasa directo al menú de formato (no hay nada que elegir).
         const resuelto = await resolverTag(cleanTag)
         if (!resuelto) {
             await m.react('❌')
@@ -166,10 +167,19 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
             await m.react('✔️')
             return m.reply(textoTags(cleanTag, sugerencias))
         }
-        if (!resuelto.directo && resuelto.candidatos.length > 1) {
-            setSesion(m.chat, { paso: 'tags', tag: cleanTag, tags: resuelto.candidatos, count: 0, dueno: m.sender, probados: [cleanTag] })
+        const candidatos = [{ tag: resuelto.tag, count: resuelto.posts.length, directo: resuelto.directo }]
+        const parecidos = resuelto.directo ? await suggestTags(cleanTag).catch(() => []) : (resuelto.candidatos || [])
+        for (const s of parecidos) {
+            if (s.tag === resuelto.tag || candidatos.some(c => c.tag === s.tag)) continue
+            candidatos.push(s)
+        }
+        if (candidatos.length > 1) {
+            setSesion(m.chat, { paso: 'tags', tag: cleanTag, tags: candidatos, count: 0, dueno: m.sender, probados: [cleanTag] })
             await m.react('✔️')
-            return m.reply(textoTags(cleanTag, resuelto.candidatos, `ꕤ Encontré *${resuelto.candidatos.length} tags* parecidos a *${cleanTag}* en *Rule34*:\n\n> El *#1* es el que más posts tiene.\n\n`))
+            const nota = resuelto.directo
+                ? `ꕤ *${resuelto.tag}* tal cual tiene *${resuelto.posts.length.toLocaleString('es')} posts* sin IA — ¿es el correcto? Estos también hay:\n\n`
+                : `ꕤ Encontré *${candidatos.length} tags* parecidos a *${cleanTag}* en *Rule34*:\n\n> El *#1* es el que más posts tiene.\n\n`
+            return m.reply(textoTags(cleanTag, candidatos, nota))
         }
         // conteo PROFUNDO (3 páginas): con 1 página un tag grande mostraba solo
         // la ventana más nueva (99 de mavuika) y parecía que faltaba contenido
