@@ -1,4 +1,4 @@
-import { canLevelUp, xpRange } from '../../lib/levelling.js'
+import { canLevelUp } from '../../lib/levelling.js'
 
 let handler = m => m
 handler.before = async function (m, { conn }) {
@@ -14,7 +14,6 @@ if (user.level % 5 === 0) {
 user[especial] += especialCant
 user[especial2] += especialCant2
 }
-let { min, max } = xpRange(user.level, global.multiplier)
 }
 return !0
 }

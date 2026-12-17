@@ -32,7 +32,7 @@ async function generarDespedida({ conn, userId, groupMetadata, chat }) {
     const username = `@${userId.split('@')[0]}`
     const desc = groupMetadata?.desc?.toString() || 'Sin descripción'
     const subject = groupMetadata?.subject || 'Grupo'
-    const mensaje = (chat.sBye || '-1 Homosexual')
+    const mensaje = (chat.sBye || '{usuario} salió del grupo 👋')
         .replace(/{usuario}/g, `${username}`)
         .replace(/{grupo}/g, `*${subject}*`)
         .replace(/{desc}/g, `*${desc}*`)
@@ -63,7 +63,11 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
     if (!chat) return !0
     
     const primaryBot = chat.primaryBot
-    if (primaryBot && conn.user.jid !== primaryBot) return !1
+    // FIX: comparación por dígitos, igual que _infomessage.js — el JID completo
+    // no cuadra (sufijo de dispositivo / conn.user.jid undefined en Baileys 7)
+    // y la bienvenida/despedida moría en silencio.
+    const digitos = (j) => String(j || '').replace(/\D/g, '')
+    if (primaryBot && digitos(conn.user?.id || conn.user?.jid) !== digitos(primaryBot)) return !1
     
     if (!groupMetadata) {
         groupMetadata = await conn.groupMetadata(m.chat).catch(() => null)

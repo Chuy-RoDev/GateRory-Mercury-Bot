@@ -1,7 +1,17 @@
 const handler = async (m, { conn, usedPrefix, command, args, isOwner, isAdmin }) => {
+    // FIX: comparación por dígitos (igual que _infomessage.js) — en sockets
+    // frescos de Baileys 7 conn.user.jid puede venir undefined y el JID guardado
+    // lleva sufijo de dispositivo; con === los toggles morían en silencio.
+    const digitos = (j) => String(j || '').replace(/\D/g, '')
     const chat = global.db.data.chats[m.chat] = global.db.data.chats[m.chat] || {}
     const primaryBot = chat.primaryBot
-    if (primaryBot && conn.user.jid !== primaryBot) return
+    if (primaryBot && digitos(conn.user?.id || conn.user?.jid) !== digitos(primaryBot)) return
+
+    // FIX: el permiso se checa ANTES de tocar el estado — antes se mutaba
+    // chat[propName] primero y el dfail llegaba tarde: un miembro cualquiera
+    // activaba nsfw/modoadmin (el flag quedaba guardado) aunque luego le
+    // saliera el aviso de "solo admins".
+    if (m.isGroup && !isAdmin && !isOwner) return global.dfail('admin', m, conn)
 
     const type = command.toLowerCase()
     const nombreBot = 'Rory Mercury'
@@ -54,7 +64,6 @@ const handler = async (m, { conn, usedPrefix, command, args, isOwner, isAdmin })
         return conn.reply(m.chat, message, m)
     }
 
-    if (m.isGroup && !isAdmin && !isOwner) return global.dfail('admin', m, conn)
     conn.reply(m.chat, `ꕤ Has *${chat[propName] ? 'activado' : 'desactivado'}* el *${type}* para *${nombreBot}* en este grupo.`, m)
 }
 

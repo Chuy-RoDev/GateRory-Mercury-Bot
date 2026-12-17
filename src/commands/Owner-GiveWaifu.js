@@ -2,8 +2,12 @@ import { join } from "path"
 import { promises as fs } from 'fs'
 
 let handler = async (m, { conn, text, args }) => {
-    const miNumero = '584142921488@s.whatsapp.net'
-    if (m.sender !== miNumero) return
+    // FIX: comparación por dígitos — con cuentas LID m.sender llega como
+    // @lid y el === contra @s.whatsapp.net NUNCA daba: el comando moría en
+    // silencio para el dueño. m.fromMe cubre además el chat "(Tú)".
+    const misDigitos = '584142921488'
+    const digitos = (j) => String(j || '').replace(/\D/g, '')
+    if (!(m.fromMe || digitos(m.sender) === misDigitos)) return
 
     let mentionedJid = await m.mentionedJid
     let user = mentionedJid && mentionedJid.length ? mentionedJid[0] : m.quoted ? m.quoted.sender : null

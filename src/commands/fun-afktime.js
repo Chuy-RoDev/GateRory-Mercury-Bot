@@ -1,7 +1,12 @@
 export async function before(m, { conn }) {
-const primaryBot = global.db.data.chats[m.chat].primaryBot
-if (primaryBot && conn.user.jid !== primaryBot) throw !1
+// FIX: sin ?. reventaba (TypeError por CADA mensaje) en chats sin registro en
+// la db, y la comparación de primaryBot iba por JID completo — en Baileys 7
+// conn.user.jid puede venir undefined. Dígitos, igual que _infomessage.js.
+const digitos = (j) => String(j || '').replace(/\D/g, '')
+const primaryBot = global.db.data.chats[m.chat]?.primaryBot
+if (primaryBot && digitos(conn.user?.id || conn.user?.jid) !== digitos(primaryBot)) return !1
 const user = global.db.data.users[m.sender]
+if (!user) return !0
 user.coin = user.coin || 0
 user.exp = user.exp || 0
 const formatTiempo = (ms) => {
