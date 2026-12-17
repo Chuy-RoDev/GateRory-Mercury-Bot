@@ -46,11 +46,11 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
             if (await manejarRespuesta(conn, m, argumentos)) return
         }
     }
-    // comandos de la cola ESCRITOS CON PREFIJO: /r34 cola cancelar|estado|seguir
+    // comandos de la cola ESCRITOS CON PREFIJO: /r34 cola cancelar|estado|pause|...
     // (sin prefijo ya los atiende el before). Antes caían a la búsqueda normal —
     // "/r34 cola cancelar" acababa buscando tags de "cola_cancelar" — y con el
     // cambio de JID del chat la cola quedaba sin forma de pararse.
-    if (argumentos && /^(cola(\s+(cancelar?|stop|parar|estado|seguir|reanudar|go))?|(cancelar?|stop|parar)\s+cola)$/i.test(argumentos)) {
+    if (argumentos && /^(cola(\s+(cancelar?|stop|parar|estado|seguir|reanudar|go|continuar|resume|pausar?|pause|detener|cada\s+\d{1,2}\s*m?))?|(cancelar?|stop|parar)\s+cola)$/i.test(argumentos)) {
         if (await manejarRespuesta(conn, m, argumentos)) return
         return m.reply(`ꕤ Sin cola activa aquí...\n> Pega una lista (una línea por tag) para crear una.`)
     }
@@ -73,7 +73,7 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
         if (!texto) {
             setSesion(m.chat, { paso: 'esperarlista', dueno: m.sender, opts: { intervaloMs } })
             await m.react('📋')
-            return m.reply(`ꕤ Manda la lista: *una línea por personaje*\n\nHoshimi Miyabi\nJane Doe\nKomi Shouko\n\n> Por cada uno te muestro los tags que encontré y eliges qué mandar (*videos/imagenes/mixto*).\n> Numeración (1. 2.), viñetas (- •) o emojis también valen — lo suelto se salta solo.\n> El grupo destino se elige AL FINAL (o *0* para este chat).\n> Pausa entre personajes: *${usedPrefix + command} lista cada 5m*\n> Tienes *10 minutos* para pegarla · (*cancelar* para salir)`)
+            return m.reply(`ꕤ Manda la lista: *una línea por personaje*\n\nHoshimi Miyabi\nJane Doe\nKomi Shouko\n\n> Por cada uno te muestro los tags que encontré y eliges qué mandar (*videos/imagenes/mixto*).\n> Numeración (1. 2.), viñetas (- •) o emojis también valen — lo suelto se salta solo.\n> El grupo destino se elige AL FINAL (o *0* para este chat).\n> Pausa entre personajes: mínimo *10 min* — súbelo con *${usedPrefix + command} lista cada 15m*\n> Tienes *10 minutos* para pegarla · (*cancelar* para salir)`)
         }
         // pegó texto pero no cuadra como lista: 1 tag → búsqueda normal; más → error claro
         const utiles = texto.split('\n').map(limpiarLinea).filter(Boolean)
@@ -86,7 +86,7 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
     }
 
     if (!args[0]) {
-        return m.reply(`Esto... ¿Realmente quieres que haga esto?... *Pervertido.*\n\n> *Ejemplos:*\n*${usedPrefix + command} mika_misono* → te pregunto: ¿videos, imágenes o mixto?\n*${usedPrefix + command} mika_misono video 50* → directo solo vídeos\n*${usedPrefix + command} mika_misono imagen 20* → directo solo imágenes\n*${usedPrefix + command} mika_misono mix 10* → directo mixto\n*${usedPrefix + command} lista* → pegas una lista y personaje por personaje eliges el tag y qué mandar; el grupo se elige al final\n\n> Tip: los tags van con _ en vez de espacios.`)
+        return m.reply(`Esto... ¿Realmente quieres que haga esto?... *Pervertido.*\n\n> *Ejemplos:*\n*${usedPrefix + command} mika_misono* → te pregunto: ¿videos, imágenes o mixto?\n*${usedPrefix + command} mika_misono video 50* → directo solo vídeos\n*${usedPrefix + command} mika_misono imagen 20* → directo solo imágenes\n*${usedPrefix + command} mika_misono mix 10* → directo mixto\n*${usedPrefix + command} lista* → pegas una lista y personaje por personaje eliges el tag y qué mandar; el grupo se elige al final\n\n> La cola se controla donde quieras con: *cola pause* (congela), *cola continuar*, *cola estado*, *cola cada 15m* (ajusta la pausa, mínimo 10m) y *cola cancelar*.\n> Tip: los tags van con _ en vez de espacios.`)
     }
 
     const rawInput = args.join(' ')
