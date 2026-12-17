@@ -14,7 +14,7 @@
 import {
     fetchPosts, suggestTags, resolverTag, buscar, enviar, pedirGrupo, setSesion, delSesionFlexible,
     getSesionFlexible, manejarRespuesta, esTagProhibido,
-    parsearLista, limpiarLinea, parsearOpcionesLista, iniciarLista,
+    parsearLista, limpiarLinea, parsearOpcionesLista, iniciarWizard,
     resumenTag, textoFormato, textoTags, CAPS, PAGINA
 } from '../../lib/r34flow.js'
 
@@ -31,16 +31,17 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
     const argumentos = (args || []).join(' ').trim()
 
     // ── RUTA 2: /r34 <respuesta del flujo activo> ──
-    // solo consume si es claramente una respuesta: números, "cancelar", o
-    // palabra de formato cuando el paso activo es justamente 'formato'
-    if (argumentos && /^(cancelar?|\d{1,3}(\s*[,.]\s*\d{1,3})*)$/i.test(argumentos)) {
+    // solo consume si es claramente una respuesta: números, "cancelar",
+    // saltar ("s"/"siguiente", para el wizard de la lista) o palabra de
+    // formato cuando el paso activo es justamente de formato
+    if (argumentos && /^(cancelar?|s|saltar|siguiente|\d{1,3}(\s*[,.]\s*\d{1,3})*)$/i.test(argumentos)) {
         if (await manejarRespuesta(conn, m, argumentos)) return
         // sin sesión activa y mandó un número → no hay nada que elegir
         return m.reply(`ꕤ No hay nada que elegir...\n> Empieza una búsqueda: *${usedPrefix}r34 <tag>*`)
     }
     if (argumentos && /^(videos?|vid|imagenes?|img|mixto?|mix)(\s+\d{1,3})?$/i.test(argumentos)) {
         const flex = getSesionFlexible(m)
-        if (flex?.ses?.paso === 'formato') {
+        if (flex?.ses?.paso === 'formato' || flex?.ses?.paso === 'listaformato') {
             if (await manejarRespuesta(conn, m, argumentos)) return
         }
     }
@@ -49,20 +50,21 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
     //    variante de JID del chat: @s.whatsapp.net o @lid) ──
     delSesionFlexible(m)
 
-    // ── /r34 lista — modo simple (pedido del dueño): lista vertical de
-    //    personajes → se manda TODO seguido, sin confirmaciones. Opciones en
-    //    la misma línea: videos|imagenes|mixto [N] y "cada Xm". ──
+    // ── /r34 lista — WIZARD (pedido del dueño): lista vertical de personajes →
+    //    por cada uno se muestran los tags encontrados (SIEMPRE, exista o no el
+    //    nombre), eliges el tag, eliges qué enviar y sigue con la siguiente —
+    //    el GRUPO destino se elige al final. Pausa de una: "cada Xm". ──
     if (/^listas?$/.test((args?.[0] || '').toLowerCase())) {
         if (!esPrivado) return m.reply(`ꕤ La lista se maneja en *privado* — ahí no saturamos grupos.\n> Escríbeme al privado: *${usedPrefix}r34 lista*`)
         const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
         const reLista = new RegExp(`^\\s*${esc(usedPrefix)}\\s*${esc(command)}\\s*listas?\\b`, 'i')
-        const { tipo, cantidad, intervaloMs, texto } = parsearOpcionesLista(String(m.text || '').replace(reLista, ''))
+        const { intervaloMs, texto } = parsearOpcionesLista(String(m.text || '').replace(reLista, ''))
         const lineas = texto ? parsearLista(texto) : null
-        if (lineas) return await iniciarLista(conn, m, lineas, { formato: { tipo, cantidad }, intervaloMs })
+        if (lineas) return await iniciarWizard(conn, m, lineas, { intervaloMs })
         if (!texto) {
-            setSesion(m.chat, { paso: 'esperarlista', dueno: m.sender, opts: { formato: { tipo, cantidad }, intervaloMs } })
+            setSesion(m.chat, { paso: 'esperarlista', dueno: m.sender, opts: { intervaloMs } })
             await m.react('📋')
-            return m.reply(`ꕤ Manda la lista: *una línea por personaje*\n\nHoshimi Miyabi\nJane Doe\nKomi Shouko\n\n> Con numeración (1. 2.), viñetas (- •) o emojis también vale — lo suelto se salta solo.\n> Con opciones de una: *${usedPrefix + command} lista videos 30 cada 5m*\n> Tienes *10 minutos* para pegarla · (*cancelar* para salir)`)
+            return m.reply(`ꕤ Manda la lista: *una línea por personaje*\n\nHoshimi Miyabi\nJane Doe\nKomi Shouko\n\n> Por cada uno te muestro los tags que encontré y eliges qué mandar (*videos/imagenes/mixto*).\n> Numeración (1. 2.), viñetas (- •) o emojis también valen — lo suelto se salta solo.\n> El grupo destino se elige AL FINAL (o *0* para este chat).\n> Pausa entre personajes: *${usedPrefix + command} lista cada 5m*\n> Tienes *10 minutos* para pegarla · (*cancelar* para salir)`)
         }
         // pegó texto pero no cuadra como lista: 1 tag → búsqueda normal; más → error claro
         const utiles = texto.split('\n').map(limpiarLinea).filter(Boolean)
@@ -75,7 +77,7 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
     }
 
     if (!args[0]) {
-        return m.reply(`Esto... ¿Realmente quieres que haga esto?... *Pervertido.*\n\n> *Ejemplos:*\n*${usedPrefix + command} mika_misono* → te pregunto: ¿videos, imágenes o mixto?\n*${usedPrefix + command} mika_misono video 50* → directo solo vídeos\n*${usedPrefix + command} mika_misono imagen 20* → directo solo imágenes\n*${usedPrefix + command} mika_misono mix 10* → directo mixto\n*${usedPrefix + command} lista* → pegas una lista (una línea por personaje) y los mando TODOS seguidos\n\n> Tip: los tags van con _ en vez de espacios.`)
+        return m.reply(`Esto... ¿Realmente quieres que haga esto?... *Pervertido.*\n\n> *Ejemplos:*\n*${usedPrefix + command} mika_misono* → te pregunto: ¿videos, imágenes o mixto?\n*${usedPrefix + command} mika_misono video 50* → directo solo vídeos\n*${usedPrefix + command} mika_misono imagen 20* → directo solo imágenes\n*${usedPrefix + command} mika_misono mix 10* → directo mixto\n*${usedPrefix + command} lista* → pegas una lista y personaje por personaje eliges el tag y qué mandar; el grupo se elige al final\n\n> Tip: los tags van con _ en vez de espacios.`)
     }
 
     const rawInput = args.join(' ')
