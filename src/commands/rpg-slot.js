@@ -44,8 +44,10 @@ ${x[2]} : ${y[2]} : ${z[2]}
     const { x, y, z } = getRandomEmojis()
     let resultado
     if (x[0] === y[0] && y[0] === z[0]) {
+        // FIX (#12): decía "Ganaste $2×" pero acreditaba solo +apuesta (1× neto).
+        // La apuesta no se descuenta antes, así que el premio real es +2×.
         resultado = `❀ Ganaste! *$${(apuesta * 2).toLocaleString()} ${userCurrency}*.`
-        users.coin += apuesta
+        users.coin += apuesta * 2
     } else if (x[0] === y[0] || x[0] === z[0] || y[0] === z[0]) {
         resultado = `❀ Casi lo logras. *Toma $10 ${userCurrency}* por intentarlo.`
         users.coin += 10

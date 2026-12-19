@@ -17,7 +17,9 @@ const dmt = parseInt(coinTxt)
 const impts = 0
 const pjkC = Math.ceil(dmt * impts)
 if (dmt + pjkC < 1) return m.reply(`ꕤ Mínimo es *1*`)
-user[who].coin += dmt
+// FIX (#14): user[who].coin explotaba con TypeError si el usuario no existía.
+if (!user[who]) user[who] = {}
+user[who].coin = (user[who].coin || 0) + dmt
 m.reply(`ꕤ *Añadido:*\n» ${dmt} \n@${who.split('@')[0]}, recibiste ${dmt} ${currency}`, null, { mentions: [who] })
 break
 }
@@ -30,7 +32,9 @@ const xp = parseInt(xpTxt)
 const pajak = 0
 const pjkX = Math.ceil(xp * pajak)
 if (xp + pjkX < 1) return m.reply(`ꕤ El mínimo de experiencia (XP) es *1*`)
-user[who].exp += xp
+// FIX (#14): mismo guard que addcoin para usuarios que no existen.
+if (!user[who]) user[who] = {}
+user[who].exp = (user[who].exp || 0) + xp
 m.reply(`ꕤ XP Añadido: *${xp}* \n@${who.split('@')[0]}, recibiste ${xp} XP`, null, { mentions: [who] })
 break
 }

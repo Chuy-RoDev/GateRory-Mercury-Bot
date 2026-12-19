@@ -27,7 +27,9 @@ m.reply(`ꕤ Se eliminaron ${filesDeleted} archivos de sesión, excepto el archi
 break
 }
 case 'cleartmp': case 'vaciartmp': {
-const tmpPaths = [tmpdir(), join(__dirname, '../tmp')]
+// FIX (#9): el router no pasa __dirname a los plugins → join(undefined) lanzaba
+// TypeError y /cleartmp nunca limpiaba. Se usa la raíz del proceso (tmp/ vive ahí).
+const tmpPaths = [tmpdir(), join(process.cwd(), 'tmp')]
 let totalDeleted = 0
 for (const dirname of tmpPaths) {
 const files = readdirSync(dirname)

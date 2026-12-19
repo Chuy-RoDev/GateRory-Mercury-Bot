@@ -2,9 +2,11 @@ let handler = async function (m, { conn, participants, groupMetadata }) {
     const participantList = participants || groupMetadata.participants || []
     
     // Obtener el usuario mencionado o citado
+    // FIX (#19): m.mentionedJid es un getter ASYNC → sin await siempre undefined.
+    let mentionedJid = await m.mentionedJid || []
     let userId
-    if (m.mentionedJid && m.mentionedJid.length > 0) {
-        userId = m.mentionedJid[0]
+    if (mentionedJid.length > 0) {
+        userId = mentionedJid[0]
     } else if (m.quoted) {
         userId = m.quoted.sender
     } else {

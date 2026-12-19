@@ -1,11 +1,17 @@
 import fs from 'fs'
 import axios from 'axios'
 
-// RUTA ESPECÍFICA EN LA CARPETA JSON
-const jsonPath = '/home/ninegamer982/GateRory-Mercury-Bot/src/json/ppcp_data.json'
+// FIX (#11): la ruta estaba hardcodeada a /home/ninegamer982/... (otro servidor).
+// Ahora es relativa a la raíz del bot y el JSON nace vacío si no existe.
+const jsonPath = './src/json/ppcp_data.json'
+try {
+    fs.mkdirSync('./src/json', { recursive: true })
+    if (!fs.existsSync(jsonPath)) fs.writeFileSync(jsonPath, '[]')
+} catch (e) { console.error('ppccpp json:', e.message) }
 
 let handler = async (m, { conn, usedPrefix, command, text }) => {
-    const admin = '584142921488@s.whatsapp.net'
+    // FIX (#11): admin desde la config (owner[0]) en vez de un número quemado.
+    const admin = (global.owner?.[0] || '584142921488') + '@s.whatsapp.net'
     
     // Lista fija original
     const linksViejos = [
@@ -69,8 +75,9 @@ let handler = async (m, { conn, usedPrefix, command, text }) => {
 }
 
 handler.before = async (m, { conn }) => {
-    const admin = '525656953441@s.whatsapp.net'
-    if (m.sender !== admin || !m.quoted || !m.text || m.text.toLowerCase().trim() !== 'aceptar') return false
+    // FIX (#11): cualquier owner puede aceptar (antes solo un número quemado
+    // distinto al que recibía las sugerencias).
+    if (!global.esOwnerJid(m.sender) || !m.quoted || !m.text || m.text.toLowerCase().trim() !== 'aceptar') return false
     if (!m.quoted.text.includes('REVISIÓN DE ENLACES')) return false
 
     let links = m.quoted.text.match(/https?:\/\/[^\s\n]+/g)

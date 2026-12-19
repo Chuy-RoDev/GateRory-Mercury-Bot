@@ -7,13 +7,16 @@ var handler = async (m, { conn, text, participants, isOwner, isAdmin }) => {
 
     if (!m.quoted && !text) return conn.reply(m.chat, 'ꕤ Debes enviar un texto para hacer un tag.', m)
     
-    let mentionedJid = m.mentionedJid || []
+    // FIX (#19): m.mentionedJid es un getter ASYNC (lib/simple.js:2717 devuelve
+    // Promise). Sin await la detección de menciones moría en silencio.
+    let mentionedJid = await m.mentionedJid || []
     let users = participants.map(u => conn.decodeJid(u.id))
     let htextos = text ? text : (m.quoted && m.quoted.text) ? m.quoted.text : "¡¡¡Hola!!!"
 
-    if ((mentionedJid && mentionedJid.length) || (m.quoted && m.quoted.mentionedJid && m.quoted.mentionedJid.length)) {
+    let quotedMentions = m.quoted ? (await m.quoted.mentionedJid || []) : []
+    if ((mentionedJid && mentionedJid.length) || quotedMentions.length) {
         let copy = htextos
-        let list = mentionedJid.length ? mentionedJid : m.quoted.mentionedJid
+        let list = mentionedJid.length ? mentionedJid : quotedMentions
         for (let i = 0; i < list.length; i++) {
             let num = list[i].split('@')[0]
             copy = copy.replace(/@\S+/, '@' + num)
