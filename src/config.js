@@ -222,6 +222,23 @@ global.msg = {
 try { aplicarPersonalidad() } catch (e) { console.error('personalidad:', e) }
 
 // ─────────────────────────────
+//  CONTEXTOS Y CHANNELS (estáticos)
+//  FIX (#32): esto vivía en main-allfake.js redefiniéndose en CADA mensaje —
+//  un plugin que guardara la referencia del objeto se la veía vaciada a cada
+//  rato. Los templates son estáticos: se definen UNA vez al arrancar.
+// ─────────────────────────────
+global.idchannel = global.ch.ch1
+global.namechannel = global.canalNombre
+
+global.rcanal = {}
+global.rcanalw = {}
+global.rcanalden2 = {}
+global.rcanalx = {}
+global.rcanalr = {}
+global.rcanalden = {}
+global.rcanaldev = {}
+
+// ─────────────────────────────
 //  CONFIGURACIÓN DE OPCIONES GLOBALES
 // ─────────────────────────────
 global.opts = {

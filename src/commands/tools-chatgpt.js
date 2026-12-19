@@ -11,14 +11,28 @@ const INACTIVITY_LIMIT = 10 * 60 * 1000
 const chatMemory = {}
 
 async function iaPollinations(prompt) {
-    const r = await fetch('https://text.pollinations.ai/' + encodeURIComponent(prompt), {
+    // FIX (#27): la API gratuita limita a ~1 respuesta cada 45s por IP (probado
+    // 2026-12-19). La peticiones se encolan con esa cadencia y se usan POST
+    // /openai (chat.completion estándar, verificado en vivo hoy) en vez del GET
+    // de texto plano, que ya no devuelve lo mismo.
+    const espera = ultimaPeticionPollinations + POLLINATIONS_GAP_MS - Date.now()
+    if (espera > 0) await new Promise(r => setTimeout(r, espera))
+    ultimaPeticionPollinations = Date.now()
+    const r = await fetch('https://text.pollinations.ai/openai', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model: 'openai', messages: [{ role: 'user', content: prompt }] }),
         signal: AbortSignal.timeout(60000)
     })
     if (!r.ok) throw new Error(`pollinations HTTP ${r.status}`)
-    const texto = await r.text()
+    const j = await r.json().catch(() => null)
+    const texto = j?.choices?.[0]?.message?.content
     if (!texto || texto.length < 1) throw new Error('pollinations respondió vacío')
     return texto
 }
+
+const POLLINATIONS_GAP_MS = 45 * 1000
+let ultimaPeticionPollinations = 0
 
 async function iaAlyacore(prompt) {
     const r = await fetch(`https://api.alyacore.xyz/ai/copilot?text=${encodeURIComponent(prompt)}&key=${ALYACORE_KEY}`, {

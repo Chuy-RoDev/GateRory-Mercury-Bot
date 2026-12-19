@@ -17,3 +17,7 @@ tmp/
 src/json/mutes.json
 src/json/.gacha_cache*.json
 src/json/antiban-state.json
+
+# FIX (#21): estado persistente del bot (colas r34 y log de errores de plugins)
+src/json/r34_colas.json
+src/json/plugin-errors.log

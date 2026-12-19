@@ -54,22 +54,46 @@ const ALIAS = {
 }
 
 // ── FETCHERS ─────────────────────────────────────────────────
+// FIX (#28): verificado en vivo 2026-12-19 — waifu.pics y waifu.im están caídos
+// (000), nekos.best responde 200 SIN User-Agent (403 CON browser UA) y
+// safebooru responde 200 con UA. Por eso: safebooru primero en SFW, sin UA en
+// nekos.best, AbortSignal real (el option `timeout` de node-fetch v3 se ignora).
+const TAGS_SAFEBOORU = {
+    waifu: '1girl+solo', neko: 'cat_girl+solo', shinobu: 'oshino_shinobu+solo',
+    megumin: 'megumin+solo', hug: 'hugging', kiss: 'kiss', pat: 'head_pat',
+    smug: 'smug+solo', blush: 'blush+solo', smile: 'smile+solo', wave: 'waving+solo',
+    highfive: 'highfive', handhold: 'holding_hands', nom: 'eating+solo',
+    bite: 'biting', slap: 'slap', happy: 'happy+solo', wink: 'wink+solo',
+    poke: 'poke', dance: 'dancing+solo', cry: 'crying+solo', cuddle: 'hugging',
+    bully: '1girl+solo', bonk: '1girl+solo', cringe: '1girl+solo'
+}
+
+async function fromSafebooru(tags) {
+    const url = `https://safebooru.org/index.php?page=dapi&s=post&q=index&tags=${encodeURIComponent(tags)}&limit=20&json=1`
+    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(10000) })
+    const d = await r.json()
+    if (!Array.isArray(d) || !d.length) return null
+    const post = d[Math.floor(Math.random() * d.length)]
+    return post.sample_url || post.file_url || null
+}
+
 async function fromWaifuPics(cat, nsfw = false) {
     const base = nsfw ? 'https://api.waifu.pics/nsfw/' : 'https://api.waifu.pics/sfw/'
-    const r = await fetch(base + cat, { timeout: 5000 })
+    const r = await fetch(base + cat, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(10000) })
     const d = await r.json()
     return d.url || null
 }
 
 async function fromWaifuIm(tag, nsfw = false) {
     const url = `https://api.waifu.im/search/?included_tags=${tag}&is_nsfw=${nsfw}`
-    const r = await fetch(url, { timeout: 5000 })
+    const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(10000) })
     const d = await r.json()
     return d.images?.[0]?.url || null
 }
 
 async function fromNekosBest(cat) {
-    const r = await fetch(`https://nekos.best/api/v2/${cat}`, { timeout: 5000 })
+    // SIN User-Agent: hoy nekos.best devuelve 403 exactamente cuando se lo mandas
+    const r = await fetch(`https://nekos.best/api/v2/${cat}`, { signal: AbortSignal.timeout(10000) })
     const d = await r.json()
     return d.results?.[0]?.url || null
 }
@@ -80,6 +104,8 @@ async function getImage(catKey, isNsfw) {
     if (!cat) return null
 
     const intentos = []
+    // safebooru primero en SFW: es la única fuente que respondió 200 en vivo
+    if (!isNsfw && TAGS_SAFEBOORU[catKey]) intentos.push(() => fromSafebooru(TAGS_SAFEBOORU[catKey]))
     if (cat.wpm) intentos.push(() => fromWaifuPics(cat.wpm, isNsfw))
     if (cat.wi)  intentos.push(() => fromWaifuIm(cat.wi, isNsfw))
     if (cat.nb)  intentos.push(() => fromNekosBest(cat.nb))

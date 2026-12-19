@@ -60,15 +60,9 @@ if (sessionReady && !process.argv.includes('qr') && !process.argv.includes('code
     process.argv.push('code')
 }
 
-setTimeout(async () => {
-    try {
-        const zr1Module = await import('zr1-optimizer')
-        global.zr1 = zr1Module.zr1 || zr1Module.default
-        if (global.zr1 && typeof global.zr1.optimize === 'function') {
-            global.zr1.optimize({ memory: true, performance: true, cache: true, connection: true })
-        }
-    } catch (e) {}
-}, 2000)
+// FIX (#37): el bloque de 'zr1-optimizer' fue eliminado — el paquete nunca
+// estuvo en package.json (el import fallaba siempre en silencio) y el global
+// que definía no lo usa NINGÚN archivo del bot. Era trabajo muerto cada arranque.
 
 let { say } = cfonts
 console.clear()
@@ -132,11 +126,14 @@ if (!existsSync(databaseDir)) {
     mkdirSync(databaseDir, { recursive: true })
 }
 
-global.db = new Low(
-    /https?:\/\//.test(global.opts['db'] || '') ?
-    new cloudDBAdapter(global.opts['db']) :
-    new JSONFile(join(databaseDir, 'database.json'))
-)
+// FIX (#22): cloudDBAdapter nunca existió en este bot — arrancar con
+// `--db https://...` moría con ReferenceError ANTES de crear la base de datos.
+// No hay adaptador cloud implementado: si se pasa --db con URL se avisa y se
+// usa la base local, para que esa flag jamás tumbe el bot.
+if (/https?:\/\//.test(global.opts['db'] || '')) {
+    console.warn(chalk.yellow('⚠ --db con URL: este bot no tiene adaptador cloud; se usa la base local (src/database/database.json).'))
+}
+global.db = new Low(new JSONFile(join(databaseDir, 'database.json')))
 global.DATABASE = global.db
 
 global.loadDatabase = async function loadDatabase() {

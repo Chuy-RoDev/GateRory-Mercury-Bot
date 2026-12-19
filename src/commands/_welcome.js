@@ -78,18 +78,20 @@ handler.before = async function (m, { conn, participants, groupMetadata }) {
     
     if (chat.welcome && m.messageStubType == WAMessageStubType.GROUP_PARTICIPANT_ADD) {
         const { image, caption, mentions } = await generarBienvenida({ conn, userId, groupMetadata, chat })
-        if (global.rcanal && global.rcanal.contextInfo) {
-            global.rcanal.contextInfo.mentionedJid = mentions
-        }
-        await conn.sendMessage(m.chat, { image: image, caption, ...global.rcanal }, { quoted: null })
+        // FIX (#31): global.rcanal es UN objeto compartido por todos los mensajes —
+        // mutarlo metiendo las menciones cruzaba dos bienvenidas simultáneas (la
+        // segunda pisa la primera). Se clona por envío y las menciones van
+        // explícitas en el content (antes se perdían si el template estaba vacío).
+        const ctx = structuredClone(global.rcanal || {})
+        if (ctx.contextInfo) ctx.contextInfo.mentionedJid = mentions
+        await conn.sendMessage(m.chat, { image: image, caption, mentions, ...ctx }, { quoted: null })
     }
-    
+
     if (chat.bye && (m.messageStubType == WAMessageStubType.GROUP_PARTICIPANT_REMOVE || m.messageStubType == WAMessageStubType.GROUP_PARTICIPANT_LEAVE)) {
         const { image, caption, mentions } = await generarDespedida({ conn, userId, groupMetadata, chat })
-        if (global.rcanal && global.rcanal.contextInfo) {
-            global.rcanal.contextInfo.mentionedJid = mentions
-        }
-        await conn.sendMessage(m.chat, { image: image, caption, ...global.rcanal }, { quoted: null })
+        const ctx = structuredClone(global.rcanal || {})
+        if (ctx.contextInfo) ctx.contextInfo.mentionedJid = mentions
+        await conn.sendMessage(m.chat, { image: image, caption, mentions, ...ctx }, { quoted: null })
     }
     return !0
 }

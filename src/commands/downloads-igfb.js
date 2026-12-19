@@ -4,18 +4,14 @@ import axios from 'axios'
 // ─────────────────────────────────────────────────────────────
 // CADENA DE APIs (fallback en orden, la primera que responda gana)
 //  1. FDL    (fdown.isuru.eu.org)  → SOLO Facebook (yt-dlp wrapper)
-//  2. VKR    (vkrdownloader)       → Facebook + Instagram (multiplataforma)
+//  2. Alyacore                    → Facebook + Instagram
 //  3. Cobalt (api.cobalt.tools)    → FB + IG, pero exige API key
 //     (configurable vía global.COBALT_API_KEY / global.COBALT_API_URL)
+// FIX (#36): VKR (vkrdownloader) fue ELIMINADO — sus 3 endpoints (org, vercel,
+// xyz) están muertos en vivo (2026-12-19); solo hacía perder 15s por intento.
 // ─────────────────────────────────────────────────────────────
 
 const FDL_API = 'https://fdown.isuru.eu.org/download'
-const VKR_API = 'https://vkrdownloader.org/server/'
-const VKR_API_KEY = 'vkrdownloader' // clave pública documentada por VKrDownloader
-const VKR_FALLBACKS = [
-    'https://vkrdownloader.vercel.app/download?server=vkr&url=', // deployment viejo, por si vuelve
-    'https://vkrdownloader.xyz/download?server=vkr&url='
-]
 const COBALT_API = 'https://api.cobalt.tools/'
 const SIZE_LIMIT_MB = 100
 const MAX_FOTOS = 10
@@ -108,46 +104,6 @@ async function apiAlyacoreIG(url, rebajar = false) {
     return { url: uno, tipo: 'video', titulo: r.title || r.caption || '', autor: r.author || r.username || '', rebajado: rebajar }
 }
 
-// ── API 3: VKR ────────────────────────────────────────────────
-// GET ?api_key=vkrdownloader&vkr=<url> → { title, thumbnail, formats:[{url,format_id,ext,size}] }
-// (algunas versiones envuelven todo en "data" o usan "medias": se cubren las 3 formas)
-async function apiVKR(url, rebajar = false) {
-    const endpoints = [
-        `${VKR_API}?api_key=${VKR_API_KEY}&vkr=${encodeURIComponent(url)}`,
-        ...VKR_FALLBACKS.map(b => `${b}${encodeURIComponent(url)}`)
-    ]
-    for (const ep of endpoints) {
-        try {
-            const res = await fetch(ep, {
-                headers: { 'x-api-key': VKR_API_KEY },
-                signal: signal(15000)
-            })
-            const json = await res.json().catch(() => null)
-            if (!json) continue
-
-            const data = json.data || json
-            const lista = Array.isArray(data.formats) ? data.formats
-                : Array.isArray(data.medias) ? data.medias
-                : Array.isArray(data) ? data : []
-
-            const videos = lista.filter(v => v?.url && (!v.ext || /mp4/i.test(v.ext)))
-            const fotos = lista.filter(v => v?.url && /jpe?g|png|webp/i.test(v.ext || v.type || ''))
-
-            if (videos.length) {
-                const calidad = v => parseInt(String(v.format_id || v.quality || '').replace(/\D/g, '')) || 0
-                const elegido = rebajar
-                    ? videos.reduce((a, b) => (calidad(b) < calidad(a) ? b : a)) // el más liviano
-                    : videos.reduce((a, b) => (calidad(b) > calidad(a) ? b : a)) // el mejor
-                return { url: elegido.url, tipo: 'video', titulo: data.title || '', autor: '', rebajado: rebajar }
-            }
-            if (fotos.length) {
-                return { tipo: 'fotos', items: fotos.slice(0, MAX_FOTOS).map(f => f.url), titulo: data.title || '' }
-            }
-        } catch { }
-    }
-    return null
-}
-
 // ── API 3: Cobalt ─────────────────────────────────────────────
 // POST {url} → { status:'tunnel'|'redirect'|'stream', url, filename }
 // Requiere API key: si global.COBALT_API_KEY está definido se usa; si no, intenta igual
@@ -196,7 +152,7 @@ const handler = async (m, { args, conn, command, usedPrefix }) => {
 
         // cadena de APIs según la plataforma
         // cadena según plataforma: las 2 mejores + cobalt con key como último recurso
-        const cadena = isIg ? [apiAlyacoreIG, apiVKR, apiCobalt] : [apiFDL, apiAlyacoreFB, apiCobalt]
+        const cadena = isIg ? [apiAlyacoreIG, apiCobalt] : [apiFDL, apiAlyacoreFB, apiCobalt]
         let media = null, apiUsada = null
         for (const api of cadena) {
             try {
@@ -254,6 +210,6 @@ handler.help = ['instagram', 'ig', 'facebook', 'fb']
 // sin handler.group: ahora funciona también en privado
 
 // helpers exportados para pruebas fuera del bot
-export { apiFDL, apiVKR, apiCobalt, obtenerPesoMB, resolverUrl }
+export { apiFDL, apiCobalt, obtenerPesoMB, resolverUrl }
 
 export default handler
