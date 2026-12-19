@@ -72,4 +72,8 @@ function generarNombreAleatorio() {
 handler.help = ['bin <tipo>']
 handler.tags = ['tools']
 handler.command = ['bin', 'creditcard', 'generarbin']
+// FIX (#41): solo para el dueño real, por decisión suya ("déjalo pa mí nomás").
+// Genera números de tarjeta que pasan el algoritmo de Luhn: serviles para
+// probar formularios, pero mejor no darlo a todo el mundo.
+handler.rowner = true
 export default handler

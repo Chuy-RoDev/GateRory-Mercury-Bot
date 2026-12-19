@@ -1,5 +1,5 @@
 import { canLevelUp, xpRange } from '../../lib/levelling.js'
-import db from '../../lib/database.js'
+// FIX (#37): import de lib/database.js sin uso — el archivo usa global.db.
 
 let handler = async (m, { conn }) => {
 let mentionedJid = await m.mentionedJid

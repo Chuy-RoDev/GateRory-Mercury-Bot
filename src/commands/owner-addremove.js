@@ -1,4 +1,4 @@
-import db from '../../lib/database.js'
+// FIX (#37): import de lib/database.js sin uso — el archivo usa global.db.
 
 const handler = async (m, { conn, text, args, command, isROwner }) => {
 if (!isROwner) return

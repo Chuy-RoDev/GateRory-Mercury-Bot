@@ -3,6 +3,8 @@ let handler = async (m, { usedPrefix, command }) => {
 
     delete chatData.botname
     delete chatData.menuImage
+    delete chatData.menuImageFile // FIX (#43): esquema de archivos
+    delete chatData.botpfp // FIX (#43): dato muerto de la versión anterior
     delete chatData.currency
 
     await global.db.write()

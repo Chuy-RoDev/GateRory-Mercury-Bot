@@ -13,9 +13,22 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
     const etiquetaLocal = global.etiqueta || 'Arlette-Xz'
 
     let menuImage
-    if (chatData.menuImage) {
-      menuImage = Buffer.from(chatData.menuImage, 'base64')
-    } else {
+    // FIX (#43): esquema nuevo — la imagen vive en src/assets/ y la DB guarda
+    // solo el nombre. Si queda un banner viejo en base64, se migra a archivo
+    // en la primera consulta del menú y se saca de la DB.
+    if (chatData.menuImageFile && fs.existsSync(`./src/assets/${chatData.menuImageFile}`)) {
+      menuImage = fs.readFileSync(`./src/assets/${chatData.menuImageFile}`)
+    } else if (chatData.menuImage) {
+      try {
+        const nombre = `menuimg-${m.chat.replace(/[^0-9]/g, '')}.jpg`
+        fs.mkdirSync('./src/assets', { recursive: true })
+        fs.writeFileSync(`./src/assets/${nombre}`, Buffer.from(chatData.menuImage, 'base64'))
+        chatData.menuImageFile = nombre
+        delete chatData.menuImage
+        menuImage = fs.readFileSync(`./src/assets/${nombre}`)
+      } catch { }
+    }
+    if (!menuImage) {
       const menuImages = ['menu.jpg', 'menu2.jpg', 'menu3.jpg', 'menu4.jpg', 'menu5.jpg', 'menu6.jpg', 'menu7.jpg']
       let existingImages = []
       for (let imgName of menuImages) {
