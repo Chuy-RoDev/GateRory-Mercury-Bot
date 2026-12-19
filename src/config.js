@@ -30,16 +30,35 @@ if (!fs.existsSync(`./${global.sessions}`)) {
 }
 
 // ─────────────────────────────
+//  .ENV OPCIONAL (sin dependencias)
+//  Lee clave=valor de ./.env. Si el archivo no existe o no define la clave,
+//  cada dato usa su valor de fábrica de abajo → el bot NUNCA queda sin owners.
+// ─────────────────────────────
+const cargarEnv = (k) => {
+    try {
+        for (const l of fs.readFileSync('./.env', 'utf8').split('\n')) {
+            const i = l.indexOf('=')
+            if (i > 0 && l.slice(0, i).trim() === k) return l.slice(i + 1).trim().replace(/^["']|["']$/g, '')
+        }
+    } catch { }
+    return null
+}
+
+// ─────────────────────────────
 //  CONFIGURACIÓN PRINCIPAL
 // ─────────────────────────────
 global.botNumber = ""
-global.owner = [
+// Los números de owner son datos personales: viven en .env (OWNER_NUMBERS,
+// separados por coma). Abajo quedan solo como fallback de fábrica.
+// 85882736517135 tenía 14 dígitos (nunca matcheaba un JID) → eliminado.
+const ownersDeFabrica = [
   "584142921488",       // ← EL DUEÑO REAL: SIEMPRE PRIMERO (owner[0] recibe las notificaciones del sistema)
   "573237649689",
   "819095203873",
-  "525656953441",       //
-  "85882736517135"     //
+  "525656953441",
 ]
+const ownersEnv = (cargarEnv('OWNER_NUMBERS') || '').split(',').map(s => s.trim()).filter(s => /^\d{8,15}$/.test(s))
+global.owner = ownersEnv.length ? ownersEnv : ownersDeFabrica
 // ── HELPERS DE OWNER (fuente única de verdad) ──
 // global.owner contiene STRINGS, pero medio código los leía como arrays
 // (owner[0][0], ([num]) => ...): con un string eso toma UN SOLO CARÁCTER y
@@ -86,7 +105,7 @@ global.participanteMatchea = (u, jid) =>
     global.mismoJidDominio(u?.pn, jid) ||
     global.mismoJidDominio(u?.lid, jid) ||
     global.mismoJidDominio(u?.id, jid)
-global.suittag = ["584142921488"]
+global.suittag = [cargarEnv('OWNER_SUITTAG') || "584142921488"]
 global.prems = []
 global.prefix = [":", "💙", "/"]
 global.libreria = "Multi Device"
@@ -157,14 +176,11 @@ global.ch = {
 //  APIs
 // ─────────────────────────────
 global.APIs = {
-    xyro: { url: "https://api.xyro.site", key: null },
-    yupra: { url: "https://api.yupra.my.id", key: null },
-    vreden: { url: "https://api.vreden.web.id", key: null },
-    delirius: { url: "https://api.delirius.store", key: null },
-    zenzxz: { url: "https://api.zenzxz.my.id", key: null },
+    // Solo quedan las que responden en vivo (verificado 2026-12-19).
+    // Muertas y eliminadas (NXDOMAIN, ninguna se usaba en código):
+    // xyro, yupra, vreden, delirius, zenzxz, adonix.
     siputzx: { url: "https://api.siputzx.my.id", key: null },
-    ephoto360: { url: "https://en.ephoto360.com", key: null },
-    adonix: { url: "https://api-adonix.ultraplus.click", key: 'Arlette-Xz' }
+    ephoto360: { url: "https://en.ephoto360.com", key: null }
 }
 
 // ─────────────────────────────
