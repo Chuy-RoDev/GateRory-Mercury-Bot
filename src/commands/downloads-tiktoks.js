@@ -263,17 +263,11 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
 
             const caption = `₊‧꒰ 🦈 ꒱ 𝙏𝙄𝙆𝙏𝙊𝙆 𝙄𝙉𝙁𝙊\n\n> *Autor:* ${data.autor || 'Desconocido'}\n> *Título:* ${data.titulo || 'Sin título'}\n> *Duración:* ${data.duracion || '---'}\n> *Vistas:* ${vistasStr}\n\n*— Elige si quieres audio o video.*`;
 
-            const buttons = [
-                { buttonId: `${usedPrefix}${command} video ${queryOrUrl}`, buttonText: { displayText: '🎬 𝙑𝙄𝘿𝙀𝙊' }, type: 1 },
-                { buttonId: `${usedPrefix}${command} audio ${queryOrUrl}`, buttonText: { displayText: '🎧 𝘼𝙐𝘿𝙄𝙊' }, type: 1 }
-            ];
-
+            // FIX (#40): los buttons legacy ya no se convierten en Baileys 7. Queda
+            // solo la instrucción en texto, que ya estaba en el caption.
             await conn.sendMessage(m.chat, {
                 image: data.cover ? { url: data.cover } : global.icono,
                 caption: caption + `\n\n> Escribe *${usedPrefix}${command} video <url>* o *${usedPrefix}${command} audio <url>* para descargar.`,
-                footer: 'Victoria Housekeeping Service',
-                buttons,
-                headerType: 4,
                 contextInfo: {
                     mentionedJid: [m.sender],
                     isForwarded: true,

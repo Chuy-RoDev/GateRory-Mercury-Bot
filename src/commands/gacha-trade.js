@@ -111,7 +111,9 @@ handler.before = async (m, { conn }) => {
     const ctxOk = (global.rcanalr || {});
     
     try {
-        if (m.text.trim().toLowerCase() !== 'aceptar') return;
+        // FIX (#20): un sticker/imagen durante la ventana de 60s lanzaba TypeError
+        // (m.text undefined) y el error llegaba al chat. Guard añadido.
+        if ((m.text || '').trim().toLowerCase() !== 'aceptar') return;
 
         const tradeEntry = Object.entries(pendingTrade).find(([_, trade]) => 
             trade.chat === m.chat && Date.now() - trade.timestamp < 60000

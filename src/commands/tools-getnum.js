@@ -189,7 +189,9 @@ const generateNumberMessage = async (userId, number, db = null) => {
 ${histText}`
 }
 
-let handler = async (m, { conn }) => {
+// FIX (#40): los "buttons" legacy ya no se convierten en Baileys 7 (llegaban
+// como mensaje muerto). Ahora todo es texto con la instrucción del comando.
+let handler = async (m, { conn, usedPrefix }) => {
   const userId = m.sender
   const db = await loadDB()
 
@@ -217,11 +219,7 @@ let handler = async (m, { conn }) => {
     const messageText = await generateNumberMessage(userId, fullNumber, db)
 
     const sentMsg = await conn.sendMessage(m.chat, {
-      text: messageText,
-      footer: 'By Ado & Maycol',
-      buttons: [
-        { buttonId: '.getnum cambiar', buttonText: { displayText: '𝗖𝗮𝗺𝗯𝗶𝗮𝗿 𝗡𝘂́𝗺𝗲𝗿𝗼' }, type: 1 }
-      ]
+      text: messageText + `\n\n> 🔄 Para cambiar el número escribe: *${usedPrefix}getnum cambiar*`
     }, { quoted: m })
 
     userNumbers[userId] = { number: fullNumber, message: sentMsg }
@@ -236,11 +234,7 @@ let handler = async (m, { conn }) => {
   const messageText = await generateNumberMessage(userId, currentNumber, db)
 
   const sentMsg = await conn.sendMessage(m.chat, {
-    text: messageText,
-    footer: '❄️ Tu número sigue activo..',
-    buttons: [
-      { buttonId: '.getnum cambiar', buttonText: { displayText: '🎄 𝗖𝗮𝗺𝗯𝗶𝗮𝗿 𝗡𝘂́𝗺𝗲𝗿𝗼' }, type: 1 }
-    ]
+    text: messageText + `\n\n> 🔄 Para cambiar el número escribe: *${usedPrefix}getnum cambiar*`
   }, { quoted: m })
 
   userNumbers[userId] = { number: currentNumber, message: sentMsg }

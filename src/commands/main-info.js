@@ -100,7 +100,8 @@ const receptor = Array.isArray(global.suittag)
 
             case 'fixmsg':
             case 'ds': {
-                if (global.conn.user.jid !== conn.user.jid) {
+                // FIX (#18): ?. para no revientar si global.conn aún no existe.
+                if (global.conn?.user?.jid !== conn.user?.jid) {
                     return m.reply('ꕤ Usa este comando en el número principal del Bot.')
                 }
                 

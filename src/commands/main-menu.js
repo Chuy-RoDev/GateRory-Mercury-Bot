@@ -584,6 +584,8 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 
 handler.help = ['menu']
 handler.tags = ['main']
-handler.command = ['menu', 'menú', 'help', 'comandos', 'commands', '']
+// FIX (#15): '' en la lista hacía que el menú completo respondiera a un mensaje
+// que fuera solo el prefijo "/".
+handler.command = ['menu', 'menú', 'help', 'comandos', 'commands']
 handler.group = true
 export default handler

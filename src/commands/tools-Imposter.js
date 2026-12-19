@@ -104,7 +104,8 @@ let handler = async (m, { conn, usedPrefix, command }) => {
     const chat = m.chat;
     if (global.impostorGame[chat]) return m.reply('`[!] Operación activa en este sector.` 🛡️');
 
-    let mentionedJid = m.mentionedJid || [];
+    // FIX (#19): m.mentionedJid es un getter ASYNC → sin await no detectaba menciones.
+    let mentionedJid = await m.mentionedJid || [];
     let targets = mentionedJid.length ? mentionedJid : (m.quoted && m.quoted.sender ? [m.quoted.sender] : []);
     const allPlayers = [...new Set([m.sender, ...targets])].slice(0, 9);
 

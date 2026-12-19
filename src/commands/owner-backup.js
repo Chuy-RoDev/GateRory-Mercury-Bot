@@ -13,8 +13,10 @@ const date = new Date().toLocaleDateString('es', { day: 'numeric', month: 'long'
 // SEGURIDAD: creds.json ya NO se envía por WhatsApp — contiene la llave de la
 // sesión del bot (quien la tenga puede entrar como él). Para migrar sesión se
 // copia la carpeta Sessions/ directamente en el servidor, nunca por chat.
-const database = await fs.readFileSync('./database.json')
-await conn.reply(m.chat, `*• Fecha:* ${date}\n> El backup incluye *database.json* (usuarios, gacha, economía). El archivo de sesión ya no se envía por seguridad.`, m)
+// FIX (#8): la ruta era './database.json' (no existe → crash). La real es
+// ./src/database/database.json. Aviso de privacidad añadido al caption.
+const database = fs.readFileSync('./src/database/database.json')
+await conn.reply(m.chat, `*• Fecha:* ${date}\n> El backup incluye *database.json* (usuarios, gacha, economía). El archivo de sesión ya no se envía por seguridad.\n> ⚠️ Contiene datos de terceros (números, nombres, economía): *no lo reenvíes ni lo publiques*.`, m)
 await conn.sendMessage(m.sender, { document: database, mimetype: 'application/json', fileName: `database.json` }, { quoted: m })
 await m.react('✔️')
 break

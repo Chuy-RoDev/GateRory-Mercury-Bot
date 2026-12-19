@@ -22,7 +22,9 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
     }
     
     user.lastApuesta = ahora
-    count = count ? /all/i.test(count) ? Math.floor(global.db.data.users[m.sender].limit / buatall) : parseInt(count) : args[0] ? parseInt(args[0]) : 1
+    // FIX (#13): "all" leía user.limit (otra cosa) → NaN y "No tienes $NaN".
+    // Ahora "all" apuesta todo tu coin.
+    count = count ? /all/i.test(count) ? Math.floor((global.db.data.users[m.sender].coin || 0) / buatall) : parseInt(count) : args[0] ? parseInt(args[0]) : 1
     count = Math.max(1, count)
     
     if (args.length < 1) {
