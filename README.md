@@ -14,8 +14,24 @@
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933?style=for-the-badge&logo=node.js"/>
   <img src="https://img.shields.io/badge/Baileys-7%20MultiDevice-25D366?style=for-the-badge&logo=whatsapp"/>
   <img src="https://img.shields.io/badge/Comandos-149%2B-blueviolet?style=for-the-badge"/>
+  <img src="https://img.shields.io/badge/Sub--Bots-Sin%20duplicados-ff69b4?style=for-the-badge"/>
+  <a href="https://github.com/Chuy-RoDev/GateRory-Mercury-Bot/actions/workflows/sintaxis.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/Chuy-RoDev/GateRory-Mercury-Bot/sintaxis.yml?style=for-the-badge&label=CI%20Sintaxis"/>
+  </a>
   <img src="https://img.shields.io/badge/Termux%20%26%20Cloud%20Shell-OK-4285F4?style=for-the-badge"/>
 </p>
+
+---
+
+## 🧭 Contenido
+
+| | |
+|---|---|
+| [❕ Información](#-información-) | [✨ Novedades](#-novedades-de-esta-versión) |
+| [🤖 Sub-Bots (Jadibot)](#-sub-bots-jadibot) | [🛡️ Créditos](#%EF%B8%8F-cr%C3%A9ditos) |
+| [✦ Comandos destacados](#-comandos-destacados) | [🛡️ Protección antiban](#%EF%B8%8F-protecci%C3%B3n-antiban-integrada) |
+| [📥 Instalación](#-instalaci%C3%B3n) | [⚙️ Configuración](#%EF%B8%8F-configuraci%C3%B3n) |
+| [📌 Notas importantes](#-notas-importantes) | [🖤 FUNCIONES](#-funciones) |
 
 ---
 
@@ -27,21 +43,14 @@
 
 ---
 
-## 🛡️ Créditos
-
-| Rol | Encargado | Enlace |
-|---|---|---|
-| **Creadora Original** | Arlette Xz | [Shiroko-Bot](https://github.com/Arlette-Xz/Shiroko-Bot/) |
-| **Modding & Edición** | Pérez / Chuy | [Chuy-RoDev](https://github.com/Chuy-RoDev) |
-
----
-
 ## ✨ Novedades de esta versión
 
+- 🤖 **Sub-bots sin "responden los dos"** — el bug clásico entre principal y sub está cazado y probado: `/setprimary` corre **una sola vez** (dedupe por id de mensaje), los comandos exentos ya no se ejecutan doble (antes `/claim` tiraba rolls duplicados), el media sin texto ya no corre hooks por duplicado y **el sub con primacía mantiene su prefijo propio**. Ver detalle en [Sub-Bots](#-sub-bots-jadibot).
 - ⚡ **Instalación en un solo comando** — `bash instalar.sh` detecta tu entorno (Termux/Cloud Shell/VPS), verifica Node 20, instala ffmpeg y las dependencias solito.
 - 🚀 **Descargas re-reparadas** — las APIs de descargas se mueren seguido, así que cada comando (YouTube, TikTok, Instagram, Facebook, ChatGPT, MediaFire, Spotify, Pinterest, subidas y gifs) se probó en vivo contra 4 bots conocidos y quedó con cadena de respaldo: si una API se cae, la siguiente entra sola.
+- 🧹 **Mantenimiento profundo (dic 2026)** — 51 archivos corregidos: 6 APIs muertas fuera, `/twitter` vía **FxTwitter**, IA vía **POST /openai con cola de 45s**, `/waifu` con safebooru, stickers con deadline de 4 min y tope 1MB, la cola anti-ban del r34 ya no la borra el limpiador de tmp, owners leíbles desde `.env` y código muerto eliminado.
 - 🛡️ **Capa antiban integrada** — rate-limiter por usuario, typing humano con pausas naturales, watchdog de reconexión con backoff, circuit breaker de plugins y avisos al owner. 0 dependencias nuevas.
-- 🧪 **158 plugins auditados** — más de 1400 ejecuciones de simulación; bugs de inyección, path traversal y crashes corregidos.
+- 🧪 **158 plugins auditados** — más de 1400 ejecuciones de simulación; bugs de inyección, path traversal y crashes corregidos. El router principal/sub tiene **suite de simulación propia** (10 escenarios).
 - 🔒 **Repo liviano y limpio** — unos 27 MB con todo y los gifs HD de Rory, sin `node_modules`: clonas, `npm install` y listo. Sin datos sensibles en el historial.
 - 🎴 **16 personajes de gacha** con arte verificado de AniList.
 - 🤖 **Robot de CI** — en cada push un workflow revisa la sintaxis de todos los `.js` (no ejecuta nada del bot).
@@ -50,103 +59,54 @@
   <img src="./src/assets/rory-gif-4.gif" width="100%"/>
 </p>
 
-<details>
-<summary><b>🖤 FUNCIONES</b></summary>
+---
 
-```
-╭─────────────────────────────────────────
-│  🖤  RORY MERCURY BOT — MÓDULOS
-├─────────────────────────────────────────
-│
-│  🗂️  INFO & UTILIDADES
-│  ✦ Menú, ping, estado del sistema, créditos
-│  ✦ ChatGPT / IA integrada
-│  ✦ Stickers (imagen / video / gif / URL)
-│  ✦ Traductor, calculadora, letra de canciones
-│  ✦ FakeWapp, fetch, speedtest, ssweb
-│  ✦ Subir archivos a URL (catbox)
-│  ✦ Ver imágenes viewonce, clonar repos
-│  ✦ Info de IPs, números y usuarios LID
-│
-│  🎮  DIVERSIÓN
-│  ✦ Medidores: gay · emo · hetero · puta
-│  ✦ Compatibilidad / ship entre usuarios
-│  ✦ 8ball, impostor, top10 aleatorio
-│  ✦ AFK / modo ausente, adivinanzas
-│  ✦ Imágenes para parejas/amigos (ppccpp)
-│
-│  🎌  ANIME
-│  ✦ +80 reacciones animadas en mp4
-│     hug · kiss · slap · cry · dance · bite...
-│  ✦ Info de animes y waifus aleatorias
-│
-│  🔞  NSFW  ── requiere /nsfw enable (admins)
-│  ✦ Rule34 con tags (imagen y video)
-│  ✦ +18 reacciones con videos
-│  ✦ Descarga de Xvideos
-│
-│  📥  DESCARGAS
-│  ✦ YouTube (audio, video y búsqueda)
-│  ✦ Spotify, Apple Music
-│  ✦ TikTok, Instagram, Facebook, Twitter/X
-│  ✦ Pinterest, MediaFire, MEGA, ModAPK
-│  ✦ Búsqueda y descarga de imágenes
-│
-│  🎴  GACHA
-│  ✦ Roll, claim y harem de personajes
-│  ✦ Tienda, venta e intercambio de waifus
-│  ✦ Proteger, regalar y robar personajes
-│  ✦ Votar y ver top global de personajes
-│  ✦ Favoritos, listas de serie y info
-│
-│  💰  ECONOMÍA RPG  (Soul-Coins 🖤)
-│  ✦ Balance, banco, depósito y retiro
-│  ✦ Casino, ruleta, coinflip, slots
-│  ✦ Trabajar, crimen, minería, pesca, caza
-│  ✦ Aventuras, mazmorras, cofres, curar salud
-│  ✦ Robar monedas, dar monedas
-│  ✦ Recompensas diaria, semanal y mensual
-│  ✦ Ranking económico del grupo
-│
-│  👤  PERFIL
-│  ✦ Ver y editar perfil personal
-│  ✦ Niveles, experiencia y leaderboard
-│  ✦ Top 10 del grupo
-│  ✦ Matrimonio y adopción
-│  ✦ Foto de perfil, descripción, género
-│  ✦ Fecha de cumpleaños, waifu favorita
-│
-│  👥  GRUPOS  ── solo administradores
-│  ✦ Hidetag / tagall — mención masiva
-│  ✦ Usuarios activos del grupo
-│  ✦ Kick, add, mute, warn, ban
-│  ✦ Promote, demote, kicknum por país
-│  ✦ Antilink, modo admin, antiraid
-│  ✦ Abrir / cerrar grupo
-│  ✦ Bienvenida y despedida personalizadas
-│  ✦ Info del grupo, cambiar nombre/foto/desc
-│  ✦ Prefijo propio por grupo
-│  ✦ Restablecer enlace de invitación
-│  ✦ Publicar tu grupo en gruposwats.com (asistente guiado)
-│
-│  🤖  BOTS & SOCKETS
-│  ✦ Sub-bots con QR o código
-│  ✦ Lista de bots, info de sockets
-│  ✦ Cambiar banner, nombre, foto del bot
-│  ✦ Cambiar moneda, bot primario y prefijo
-│  ✦ Join/salir a grupos, self/public, reload
-│  ✦ Reset total de configuración por grupo
-│
-│  🔧  OWNER  ── solo creador
-│  ✦ Ban/unban, exec, restart, update
-│  ✦ Backup, savefiles, onlycc, tourl
-│  ✦ Dar waifus, editar personajes del sistema
-│  ✦ Autoadmin, gestión de grupos
-│
-╰─────────────────────────────────────────
+## 🤖 Sub-Bots (Jadibot)
+
+Convierte tu cuenta en un bot secundario ligado a la sesión principal. **Un mensaje = una respuesta**: la regla de oro de esta versión.
+
+### Crear un Sub-Bot
+
+| Comando | Qué hace |
+|---|---|
+| `/jadibot` · `/subbot` · `/serbot` · `/qr` | Vincula tu cuenta escaneando un **QR** |
+| `/code` | Vincula con **código de 8 dígitos** (para el número que lo pide) |
+| `/infobot` | Lista de sockets activos y su estado |
+| `/setprimary @bot` | Elige **quién manda** en el grupo (solo admins). Si el primario se cae, el principal hereda solo |
+| `/botresetall` | Restablece la config del grupo |
+
+### ¿Quién responde qué? (comprobado con simulación)
+
+| Mensaje en el grupo | 🖤 Principal | 🤖 Sub-Bot |
+|---|---|---|
+| `/menu` (prefijo estándar) | ✅ responde si es el primario | ❌ calla |
+| `P/menu` (su prefijo propio) | ❌ calla | ✅ responde |
+| Foto/sticker **sin texto** | ✅ solo si es primario | ❌ calla |
+| Foto con caption `P/sticker` | ❌ | ✅ responde |
+| `/setprimary` | ✅ **una sola vez**, quien sea primario | ❌ (dedupe por id) |
+| Sub muerto con primacía | ✅ hereda el grupo automáticamente | — |
+
+> Los subs responden con **su prefijo propio**: la inicial o el nombre completo de la cuenta + `/` — ejemplos: `P/menu`, `pedro/menu`. El primario además acepta los prefijos estándar (`/ : 💙`).
+
+```mermaid
+flowchart TD
+    M["💬 Mensaje en el grupo"] --> R{"Router: ¿quién es el primario del chat?"}
+    R -->|"prefijo estándar / : 💙"| P["🖤 El primario responde"]
+    R -->|"prefijo propio del sub (P/…)"| S["🤖 Ese sub responde"]
+    R -->|"media sin texto"| G["Solo lo procesa el primario<br/>(cero XP/hooks duplicados)"]
+    P -.->|"si el primario muere"| H["El principal hereda el grupo solo"]
 ```
 
-</details>
+> 🔧 *Si el dueño quiere bloquear que usen `/jadibot`: `/jadibotmd off` (owners). El límite es de **50 subs activos**.*
+
+---
+
+## 🛡️ Créditos
+
+| Rol | Encargado | Enlace |
+|---|---|---|
+| **Creadora Original** | Arlette Xz | [Shiroko-Bot](https://github.com/Arlette-Xz/Shiroko-Bot/) |
+| **Modding & Edición** | Pérez / Chuy | [Chuy-RoDev](https://github.com/Chuy-RoDev) |
 
 ---
 
@@ -167,10 +127,12 @@ Los **pasos** son: te muestra cuántos posts tiene el tag → *"Este tag ya exis
 ### 🎨 Otras mejoras recientes
 
 - **`/personalidad rory|generico`** — cambia la voz del bot (mensajes de errores, menús) entre Rory Mercury y bot genérico.
-- **`/s` · `/sticker` · `/stiker`** unificados: acepta imagen, vídeo (≤15 s), sticker (re-marca sin re-encodar) y **URLs**; marca personalizada con `pack • autor`; si ffmpeg falla, usa servidores web de respaldo.
+- **`/s` · `/sticker` · `/stiker`** unificados: acepta imagen, vídeo (≤15 s), sticker (re-marca sin re-encodar) y **URLs**; marca personalizada con `pack • autor`; si ffmpeg falla, usa servidores web de respaldo. Deadline de 4 min por sticker para que `/shd` nunca se cuelgue.
+- **`/twitter` · `/x`** re-escritos: API pública de FxTwitter con respaldo vxtwitter — video, foto y **álbum de varias fotos**.
+- **`/ia` · `/chatgpt`** vía POST /openai con cola de 45s (el límite real de la API gratuita) — sin respuestas cortadas.
 - **`/update` · `/fix` · `/actualizar` · `/up`** unificados: `git stash` + `pull` + reinicio automático de pm2, con reporte de archivos cambiados y detección de conflictos locales.
 - **Anti-spam por comando**: comandos pesados tienen cooldown por chat configurable en `lib/cooldown.js`.
-- **Errores visibles**: si un plugin falla, verás `[PLUGIN-ERROR] hora · archivo · mensaje` en consola, se guarda en `tmp/plugin-errors.log` y se avisa al owner por WhatsApp.
+- **Errores visibles**: si un plugin falla, verás `[PLUGIN-ERROR] hora · archivo · mensaje` en consola, se guarda en `src/json/plugin-errors.log` (ya no lo borra el limpiador de tmp) y se avisa al owner por WhatsApp.
 
 ---
 
@@ -334,6 +296,17 @@ Edita `src/config.js`:
 
 > El bot acepta **tres prefijos**: `:`, `💙` y `/` — ejemplos: `:menu`, `💙menu`, `/menu`.
 
+### 🔐 Opcional: `.env` (números de owners fuera del código)
+
+Copia `.env.example` a `.env` en la raíz del bot y define:
+
+| Variable | Qué controla |
+|---|---|
+| `OWNER_NUMBERS` | Owners separados por coma, **sin `+`** — el primero es el dueño real |
+| `OWNER_SUITTAG` | El número que responde al suittag |
+
+> Si no existe el `.env`, el bot usa los números de fábrica de `src/config.js` y funciona igual.
+
 > 🗂️ Los scripts de mantenimiento que no son parte del bot (`dedup.js`, `populate.js`, parches antiguos) viven en **`extras/`** — ver `extras/README.md`.
 
 ---
@@ -348,6 +321,7 @@ Edita `src/config.js`:
 - La base de datos es compartida entre todas las sesiones (`src/database/database.json`)
 - El NSFW está **desactivado por defecto** — actívalo por grupo con `/nsfw enable` (admins) y desactívalo con `/nsfw disable`
 - El sistema de economía y gacha son **independientes por grupo**
+- Con sub-bots activos, **un mensaje recibe una sola respuesta** — si ves que un grupo queda mudo tras `/setprimary`, recuerda: quien tenga la primacía atiende los prefijos estándar, y los subs siguen atendiendo el suyo (`P/…`)
 - En Termux, los errores `Bad MAC` al inicio son normales si vienes de una sesión de Cloud Shell — desaparecen solos conforme los contactos interactúan con el bot
 
 <p align="center">
@@ -356,4 +330,110 @@ Edita `src/config.js`:
 
 ---
 
+<details>
+<summary><b>🖤 FUNCIONES</b></summary>
+
+```
+╭─────────────────────────────────────────
+│  🖤  RORY MERCURY BOT — MÓDULOS
+├─────────────────────────────────────────
+│
+│  🗂️  INFO & UTILIDADES
+│  ✦ Menú, ping, estado del sistema, créditos
+│  ✦ ChatGPT / IA integrada
+│  ✦ Stickers (imagen / video / gif / URL)
+│  ✦ Traductor, calculadora, letra de canciones
+│  ✦ FakeWapp, fetch, speedtest, ssweb
+│  ✦ Subir archivos a URL (file.io)
+│  ✦ Ver imágenes viewonce, clonar repos
+│  ✦ Info de IPs, números y usuarios LID
+│
+│  🎮  DIVERSIÓN
+│  ✦ Medidores: gay · emo · hetero · puta
+│  ✦ Compatibilidad / ship entre usuarios
+│  ✦ 8ball, impostor, top10 aleatorio
+│  ✦ AFK / modo ausente, adivinanzas
+│  ✦ Imágenes para parejas/amigos (ppccpp)
+│
+│  🎌  ANIME
+│  ✦ +80 reacciones animadas en mp4
+│     hug · kiss · slap · cry · dance · bite...
+│  ✦ Info de animes y waifus aleatorias
+│
+│  🔞  NSFW  ── requiere /nsfw enable (admins)
+│  ✦ Rule34 con tags (imagen y video)
+│  ✦ +18 reacciones con videos
+│  ✦ Descarga de Xvideos
+│
+│  📥  DESCARGAS
+│  ✦ YouTube (audio, video y búsqueda)
+│  ✦ Spotify, Apple Music
+│  ✦ TikTok, Instagram, Facebook, Twitter/X
+│  ✦ Pinterest, MediaFire, MEGA, ModAPK
+│  ✦ Búsqueda y descarga de imágenes
+│
+│  🎴  GACHA
+│  ✦ Roll, claim y harem de personajes
+│  ✦ Tienda, venta e intercambio de waifus
+│  ✦ Proteger, regalar y robar personajes
+│  ✦ Votar y ver top global de personajes
+│  ✦ Favoritos, listas de serie y info
+│
+│  💰  ECONOMÍA RPG  (Soul-Coins 🖤)
+│  ✦ Balance, banco, depósito y retiro
+│  ✦ Casino, ruleta, coinflip, slots
+│  ✦ Trabajar, crimen, minería, pesca, caza
+│  ✦ Aventuras, mazmorras, cofres, curar salud
+│  ✦ Robar monedas, dar monedas
+│  ✦ Recompensas diaria, semanal y mensual
+│  ✦ Ranking económico del grupo
+│
+│  👤  PERFIL
+│  ✦ Ver y editar perfil personal
+│  ✦ Niveles, experiencia y leaderboard
+│  ✦ Top 10 del grupo
+│  ✦ Matrimonio y adopción
+│  ✦ Foto de perfil, descripción, género
+│  ✦ Fecha de cumpleaños, waifu favorita
+│
+│  👥  GRUPOS  ── solo administradores
+│  ✦ Hidetag / tagall — mención masiva
+│  ✦ Usuarios activos del grupo
+│  ✦ Kick, add, mute, warn, ban
+│  ✦ Promote, demote, kicknum por país
+│  ✦ Antilink, modo admin, antiraid
+│  ✦ Abrir / cerrar grupo
+│  ✦ Bienvenida y despedida personalizadas
+│  ✦ Info del grupo, cambiar nombre/foto/desc
+│  ✦ Prefijo propio por grupo
+│  ✦ Restablecer enlace de invitación
+│  ✦ Publicar tu grupo en gruposwats.com (asistente guiado)
+│
+│  🤖  BOTS & SOCKETS
+│  ✦ Sub-bots con QR o código
+│  ✦ Lista de bots, info de sockets
+│  ✦ Cambiar banner, nombre, foto del bot
+│  ✦ Cambiar moneda, bot primario y prefijo
+│  ✦ Join/salir a grupos, self/public, reload
+│  ✦ Reset total de configuración por grupo
+│
+│  🔧  OWNER  ── solo creador
+│  ✦ Ban/unban, exec, restart, update
+│  ✦ Backup, savefiles, onlycc, tourl
+│  ✦ Dar waifus, editar personajes del sistema
+│  ✦ Autoadmin, gestión de grupos
+│
+╰─────────────────────────────────────────
+```
+
+</details>
+
+---
+
+<p align="center"><b>🖤 Hecho con cuero negro y votos a Emroy</b></p>
+
 > 🖤 *Base original por Arlette Xz — Modificado y mantenido por Pérez / Chuy*
+
+<p align="center">
+  <img src="https://img.shields.io/badge/%C2%A1Un%20mensaje%2C%20una%20respuesta!-Principal%20%26%20Sub--Bots-ff69b4?style=flat-square"/>
+</p>
