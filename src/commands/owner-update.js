@@ -26,7 +26,10 @@ var handler = async (m, { conn, text, isROwner }) => {
         const changedCount = stats ? stats.match(/\d+/g)?.[0] || '0' : '0'
 
         await conn.reply(m.chat, `\`❏ Actualización\`\n──────────────────\n\n*ꕤ Lista de Archivos*\n${files || '> ✰ sin detalles de archivos'}\n\n*ꕤ Cambios Totales: ${changedCount}*\n\n> Reiniciando...`, m)
-        exec('pm2 restart index')
+        // FIX (#34): exec sin callback emitía un evento 'error' sin manejar cuando
+        // pm2 no está (server sin pm2) → unhandledRejection. Con callback queda
+        // registrado y solo loguea.
+        exec('pm2 restart index', (err) => { if (err) console.error('pm2 restart:', err.message) })
     } catch (e) {
         try {
             const status = execSync('git status --porcelain')

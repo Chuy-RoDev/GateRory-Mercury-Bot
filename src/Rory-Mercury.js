@@ -25,7 +25,18 @@ export async function handler(chatUpdate) {
     if (!chatUpdate) return
 
     this.pushMessage(chatUpdate.messages).catch(() => null)
-    let m = chatUpdate.messages[chatUpdate.messages.length - 1]
+
+    // FIX (#24): antes solo se procesaba el ÚLTIMO mensaje del lote
+    // (messages[messages.length - 1]). Tras una reconexión, WhatsApp entrega
+    // varios mensajes juntos en un solo upsert y todos menos el último se
+    // perdían (comandos ignorados sin explicación). Ahora se procesan TODOS
+    // los mensajes del lote, en orden, cada uno con su try/catch/finally.
+    for (const mensaje of (chatUpdate.messages || [])) {
+        await procesarMensaje.call(this, mensaje, chatUpdate)
+    }
+}
+
+async function procesarMensaje(m, chatUpdate) {
     if (!m) return
 
     // [ NORMALIZACIÓN Y BASE DE DATOS ]

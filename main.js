@@ -56,10 +56,10 @@ const credsFile = join(global.sessions, 'creds.json')
 async function isValidPhoneNumber(number) {
     try {
         let num = String(number).replace(/\s+/g, '')
+        // FIX (#26): la rama '+52 1' era muerta — num ya viene sin espacios, así que
+        // replace('+52 1', ...) nunca matcheaba. '+521...' queda cubierto arriba.
         if (num.startsWith('+521')) {
             num = num.replace('+521', '+52')
-        } else if (num.startsWith('+52') && num[4] === '1') {
-            num = num.replace('+52 1', '+52')
         }
         const parsedNumber = phoneUtil.parseAndKeepRawInput(num)
         return phoneUtil.isValidNumber(parsedNumber)
@@ -290,14 +290,25 @@ async function connectionUpdate(update) {
 
 const raidTracker = new Map()
 
+// FIX (#30): muteHandler consultaba groupMetadata por CADA mensaje de grupo con
+// LID (dos consultas por mensaje: resolver el remitente y chequear admin del
+// bot) → lag notable en grupos grandes. Caché de 30s por chat.
+const metaCacheMute = new Map()
+const getMetaMute = async (conn, chat) => {
+    const hit = metaCacheMute.get(chat)
+    if (hit && Date.now() - hit.t < 30000) return hit.meta
+    const meta = await conn.groupMetadata(chat).catch(() => null)
+    metaCacheMute.set(chat, { meta, t: Date.now() })
+    const ahora = Date.now()
+    for (const [k, v] of metaCacheMute) if (ahora - v.t > 30000) metaCacheMute.delete(k)
+    return meta
+}
+
 global.reloadHandler = async function (restatConn) {
     try {
         const Handler = await import(`./src/Rory-Mercury.js?update=${Date.now()}`).catch(console.error)
         if (Handler && Handler.handler) {
-        handler = Handler.handler 
-            if (global.processedMessages) {
-                global.processedMessages.clear()
-            }
+            handler = Handler.handler
         }
     } catch (e) { console.error(e) }
     if (restatConn) {
@@ -320,18 +331,6 @@ global.reloadHandler = async function (restatConn) {
     conn.handler = handler.bind(global.conn)
     conn.connectionUpdate = connectionUpdate.bind(global.conn)
     conn.credsUpdate = saveCreds.bind(global.conn, true)
-    if (!global.processedMessages) {
-        global.processedMessages = new Set()
-    }
-    // FIX: este setInterval se creaba en CADA llamada a reloadHandler (cada reconexión),
-    // acumulando timers duplicados. Ahora se crea solo una vez.
-    if (!global.__processedMsgInterval) {
-        global.__processedMsgInterval = setInterval(() => {
-            if (global.processedMessages && global.processedMessages.size > 1000) {
-                global.processedMessages.clear()
-            }
-        }, 60000)
-    }
 
     // ─────────────────────────────────────────────────────────
     // ANTIRAID
@@ -355,11 +354,26 @@ global.reloadHandler = async function (restatConn) {
             raidTracker.set(groupId, [])
             const groupMetadata = await conn.groupMetadata(groupId).catch(() => null)
             if (!groupMetadata) return
-            const botJid = conn.user.jid
-            const ownerJids = global.owner.map(n => n.replace(/[^0-9]/g, '') + '@s.whatsapp.net')
+            const botJid = conn.user?.jid
+            // FIX (#25): en grupos LID los participantes no traen el JID de teléfono —
+            // comparar p.jid crudo contra la lista de owners dejaba al dueño (y al
+            // PROPIO bot) fuera de la protección y el antiraid los degradaba. Ahora
+            // se normaliza cada participante (pn↔lid) y se valida con los helpers
+            // de config.js (mismoJidDominio / esOwnerJid), alimentando además el
+            // lidMap con los pares de este grupo.
+            const paresLid = groupMetadata.participants.map(p => global.normalizaParticipante(p))
+            for (const norm of paresLid) {
+                if (norm.pn && norm.lid && !global.lidMap[norm.lid]) global.lidMap[norm.lid] = norm.pn
+            }
+            const esProtegido = (p, norm) => {
+                return global.mismoJidDominio(p.jid, botJid) ||
+                    global.mismoJidDominio(p.id, botJid) ||
+                    global.mismoJidDominio(norm.pn, botJid) ||
+                    global.esOwnerJid(p.jid) || global.esOwnerJid(norm.pn) || global.esOwnerJid(norm.lid)
+            }
             const toRemove = groupMetadata.participants
-                .filter(p => (p.admin === 'admin' || p.admin === 'superadmin') && p.jid !== botJid && !ownerJids.includes(p.jid))
-                .map(p => p.jid)
+                .filter((p, i) => (p.admin === 'admin' || p.admin === 'superadmin') && !esProtegido(p, paresLid[i]))
+                .map(p => p.jid || p.id)
             for (const jid of toRemove) {
                 await conn.groupParticipantsUpdate(groupId, [jid], 'demote').catch(() => null)
             }
@@ -386,7 +400,7 @@ global.reloadHandler = async function (restatConn) {
 let sender = msg.participant || msg.key?.participant || ''
 if (sender.includes('@lid')) {
     try {
-        const meta = await conn.groupMetadata(chat).catch(() => null)
+        const meta = await getMetaMute(conn, chat)
         if (meta) {
             const found = meta.participants.find(p => 
                 p.lid === sender || 
@@ -406,7 +420,7 @@ if (sender.includes('@lid')) {
                 continue
             }
             try {
-                const groupMetadata = await conn.groupMetadata(chat).catch(() => null)
+                const groupMetadata = await getMetaMute(conn, chat)
                 if (!groupMetadata) continue
                 const botJid = conn.user.jid
                 const botParticipant = groupMetadata.participants.find(p => p.jid === botJid || p.id === botJid)
@@ -446,7 +460,15 @@ await global.loadDatabase()
 const { state, saveState, saveCreds } = await useMultiFileAuthState(global.sessions)
 const msgRetryCounterCache = new NodeCache({ stdTTL: 0, checkperiod: 0 })
 const userDevicesCache = new NodeCache({ stdTTL: 0, checkperiod: 0 })
-const { version } = await fetchLatestBaileysVersion()
+// FIX (#23): sin internet este fetch rechazaba y el proceso moría (bucle pm2).
+// Con catch y version=undefined, Baileys usa su versión interna y el bot arranca
+// igual; cuando vuelva la red, la consulta vuelve a funcionar sola.
+let version
+try {
+    ({ version } = await fetchLatestBaileysVersion())
+} catch (e) {
+    console.warn(chalk.rgb(220, 20, 60)('⚠ No se pudo consultar la versión de WhatsApp (¿sin internet?) — se usa la versión interna de Baileys.'))
+}
 let phoneNumber = global.botNumber
 const methodCodeQR = process.argv.includes("qr")
 const methodCode = !!phoneNumber || process.argv.includes("code")
@@ -641,8 +663,11 @@ if (!global.opts['test']) {
             console.error('[DB] Error guardando la base de datos:', e.message)
         }
         if (global.opts['autocleartmp'] && global.support?.find) {
-            const tmp = [join(__dirname, 'tmp'), join(__dirname, 'tmp'), join(__dirname, 'tmp', `${global.jadi}`)]
-            tmp.forEach((filename) => spawn('find', [filename, '-amin', '3', '-type', 'f', '-delete']))
+            // FIX (#26): la lista duplicaba tmp/ y añadía tmp/Sessions/SubBot (ruta
+            // anidada que nunca existe). Un solo tmp/ y -maxdepth 1 (igual que el
+            // limpiador manual: nunca tocar subcarpetas de un trabajo en curso).
+            const tmp = [join(__dirname, 'tmp')]
+            tmp.forEach((filename) => spawn('find', [filename, '-maxdepth', '1', '-amin', '3', '-type', 'f', '-delete']))
         }
     }, 30 * 1000)
 }
