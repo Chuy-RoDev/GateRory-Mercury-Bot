@@ -71,7 +71,6 @@ let handler = async (m, { conn, usedPrefix, command }) => {
             
             const mensaje = `ꕤ ${evento.mensaje} *$${cantidad.toLocaleString()} ${userCurrency}*`
             await conn.reply(m.chat, mensaje, m, (global.rcanalr || {}))
-            await global.db.write()
             break
         }
         
@@ -89,7 +88,6 @@ let handler = async (m, { conn, usedPrefix, command }) => {
             let rsl = Math.floor(Math.random() * 1501) + 2000
             await conn.reply(m.chat, `ꕤ ${pickRandom(trabajo)} *$${rsl.toLocaleString()} ${userCurrency}*.`, m, (global.rcanalr || {}))
             user.coin += rsl
-            await global.db.write()
             break
         }
 
@@ -113,7 +111,6 @@ let handler = async (m, { conn, usedPrefix, command }) => {
                 if (user.coin < 0) user.coin = 0
             }
             await conn.reply(m.chat, `ꕤ ${evento.mensaje} *$${cantidad.toLocaleString()} ${userCurrency}*`, m)
-            await global.db.write()
             break
         }
 
@@ -154,7 +151,6 @@ let handler = async (m, { conn, usedPrefix, command }) => {
             if (user.health < 0) user.health = 0
             
             conn.reply(m.chat, `ꕤ ${evento.mensaje} *$${monedas.toLocaleString()} ${userCurrency}*`, m)
-            await global.db.write()
             break
         }
         
@@ -185,7 +181,6 @@ let handler = async (m, { conn, usedPrefix, command }) => {
             }
             const resultado = `ꕤ ${evento.mensaje} *$${monedas.toLocaleString()} ${userCurrency}*`
             await conn.reply(m.chat, resultado, m)
-            await global.db.write()
             break
         }
         
@@ -208,7 +203,6 @@ let handler = async (m, { conn, usedPrefix, command }) => {
             user.lastcofre = now + gap
             
             conn.reply(m.chat, `「✿」 ${pickRandom(cofres)}\n> Has recibido *$${reward.toLocaleString()} ${global.currency}* y *${expGain} XP*.`, m)
-            await global.db.write()
             break
         }
 
@@ -251,7 +245,6 @@ let handler = async (m, { conn, usedPrefix, command }) => {
             
             const mensaje = `ꕤ ${evento.mensaje} *$${monedas.toLocaleString()} ${userCurrency}*`
             await conn.reply(m.chat, mensaje, m)
-            await global.db.write()
             break
         }
         
@@ -299,7 +292,6 @@ let handler = async (m, { conn, usedPrefix, command }) => {
             const resultado = `❀ ${evento.mensaje} ${evento.tipo === 'neutro' ? '' : evento.tipo === 'victoria' ? `ganaste. *${monedas.toLocaleString()} ${userCurrency}*` : `perdiste. *${monedas.toLocaleString()} ${userCurrency}*`}`
             
             await conn.reply(m.chat, resultado, m)
-            await global.db.write()
             break
         }
         
@@ -347,7 +339,6 @@ let handler = async (m, { conn, usedPrefix, command }) => {
             const resultado = `❀ ${evento.mensaje} ${evento.tipo === 'trampa' ? '' : evento.tipo === 'victoria' ? `ganaste. *${monedas.toLocaleString()} ${userCurrency}*` : `perdiste. *${monedas.toLocaleString()} ${userCurrency}*`}`
             
             await conn.reply(m.chat, resultado.trim(), m)
-            await global.db.write()
             break
         }
     }
