@@ -84,8 +84,13 @@ async function procesarMensaje(m, chatUpdate) {
         let isPrimary = false
 
         if (primaryDigits) {
-            // FIX: también revisamos c.user?.jid (los sockets Baileys no siempre exponen .jid directo)
-            const isPrimaryAlive = (primaryDigits === parseNum(global.conn?.user?.jid)) || (Array.isArray(global.conns) && global.conns.some(c => parseNum(c.user?.jid) === primaryDigits || parseNum(c.jid) === primaryDigits))
+            // FIX: también revisamos c.sock?.user?.jid y c.jid — los entries de
+            // global.conns son { sock, subId, jid, ... } (NO exponen .user directo).
+            const isPrimaryAlive = (primaryDigits === parseNum(global.conn?.user?.jid)) ||
+                (Array.isArray(global.conns) && global.conns.some(c =>
+                    parseNum(c.sock?.user?.jid) === primaryDigits ||
+                    parseNum(c.user?.jid) === primaryDigits ||
+                    parseNum(c.jid) === primaryDigits))
             if (isPrimaryAlive) {
                 isPrimary = (currentBotDigits === primaryDigits)
             } else {
@@ -99,77 +104,104 @@ async function procesarMensaje(m, chatUpdate) {
         // [ PREFIJOS Y DETECCIÓN DE COMANDOS ]
         // El bot principal responde al prefijo estándar (/ # . !). Los subbots solo responden
         // a su prefijo propio: inicial del nombre o nombre completo + "/" (ej: "P/menu" o "perez/menu").
-        const isExemptCmd = /^[#./!]?(setprimary|setprefix|prefix|rw|ginfo|c|claim|rollwaifu|autorw)(\s+|$)/i.test(m.text?.trim() || '')
+        // FIX (sub-bot): la lista de exentos era la fuente del bug clásico "el principal
+        // y el sub responden a la vez". Exentaba setprimary/setprefix/prefix/ginfo/c/
+        // claim/rollwaifu/rw — o sea, AMBOS sockets ejecutaban el mismo comando:
+        // /setprimary respondía dos veces (el "le daba primary al sub" que se veía
+        // doble), y rw/c/claim/rollwaifu (alias de GACHA) consumían rolls y cooldown
+        // por duplicado. Ahora siguen las reglas normales de primacía. Solo autorw
+        // queda exento: es feature del principal (los subs ya la bloquean arriba) y
+        // así sigue alcanzable aunque un sub tenga la primacía del grupo.
+        const isExemptCmd = /^[#./!]?autorw(\s+|$)/i.test(m.text?.trim() || '')
 
         if (m.text && !isExemptCmd) {
             const textTrimmed = m.text.trim()
             const startsWithStandardPrefix = /^[#./!]/i.test(textTrimmed)
 
+            // [ RESOLUCIÓN DEL NOMBRE DEL SUBBOT ]
+            // Probamos varias fuentes porque ninguna es 100% confiable:
+            // 1) propiedades custom que el manager le haya puesto a la conexión
+            // 2) el objeto dentro de global.conns (por referencia o por JID)
+            // 3) el nombre de perfil de WhatsApp de la cuenta subbot
+            // FIX (sub-bot): este bloque se calcula SIEMPRE (no solo para sockets
+            // sin primacía) — un sub que ES el primary también tiene que poder
+            // usar su prefijo propio "P/menu"; antes se quedaba mudo con él.
+            let subName = this.nombreSubbot || this.subibName || this.botName ||
+                this.user?.name || this.user?.verifiedName || ''
+
+            if (Array.isArray(global.conns)) {
+                const subData = global.conns.find(c =>
+                    c === this ||
+                    c.sock === this ||
+                    (c.user?.jid && parseNum(c.user.jid) === currentBotDigits) ||
+                    (c.jid && parseNum(c.jid) === currentBotDigits)
+                )
+                if (subData) {
+                    subName = subData.nombreSubbot || subData.subibName || subData.botName ||
+                        subData.name || subData.user?.name || subData.user?.verifiedName || subName
+                }
+            }
+
+            const cleanName = String(subName).trim().toLowerCase().replace(/[^a-z0-9]/g, '')
+
+            let myPrefixes = []
+            if (this.customPrefix) {
+                // Si el customPrefix no termina en "/", lo agregamos.
+                // Evita que customPrefix="P" convierta "P/menu" en "//menu"
+                const cp = String(this.customPrefix)
+                myPrefixes.push(cp.endsWith('/') ? cp : cp + '/')
+            }
+            if (cleanName.length > 0) {
+                myPrefixes.push(`${cleanName[0]}/`)
+                if (cleanName.length > 1) myPrefixes.push(`${cleanName}/`)
+            }
+
+            // Log de diagnóstico: máximo 1 línea cada 30s por conexión
+            if (!this.__lastPrefixLog || Date.now() - this.__lastPrefixLog > 30000) {
+                this.__lastPrefixLog = Date.now()
+                console.log(chalk.magenta(`[SUBBOT ${currentBotDigits || '?'}] nombre="${subName}" limpio="${cleanName}" prefijos=${JSON.stringify(myPrefixes)} msg="${textTrimmed.slice(0, 25)}"`))
+            }
+
+            let matchedPrefix = myPrefixes.find(p => textTrimmed.toLowerCase().startsWith(p.toLowerCase()))
+
+            // Último recurso: si no pudimos resolver el nombre (prefijos vacíos),
+            // aceptamos cualquier "letra/" para que el subbot nunca quede mudo.
+            // El log de arriba dice el nombre real para fijarlo bien después.
+            if (!matchedPrefix && myPrefixes.length === 0 && /^[a-z0-9]\//i.test(textTrimmed)) {
+                matchedPrefix = textTrimmed.slice(0, 2)
+            }
+
             if (!isPrimary) {
+                // Sin primacía: prefijo estándar NO es nuestro (lo atiende el primary)
+                // y sin nuestro propio prefijo tampoco → fuera.
                 if (startsWithStandardPrefix) {
                     return
                 }
-
-                // [ RESOLUCIÓN DEL NOMBRE DEL SUBBOT ]
-                // Probamos varias fuentes porque ninguna es 100% confiable:
-                // 1) propiedades custom que el manager le haya puesto a la conexión
-                // 2) el objeto dentro de global.conns (por referencia o por JID)
-                // 3) el nombre de perfil de WhatsApp de la cuenta subbot
-                let subName = this.nombreSubbot || this.subibName || this.botName ||
-                    this.user?.name || this.user?.verifiedName || ''
-
-                if (Array.isArray(global.conns)) {
-                    const subData = global.conns.find(c =>
-                        c === this ||
-                        c.sock === this ||
-                        (c.user?.jid && parseNum(c.user.jid) === currentBotDigits) ||
-                        (c.jid && parseNum(c.jid) === currentBotDigits)
-                    )
-                    if (subData) {
-                        subName = subData.nombreSubbot || subData.subibName || subData.botName ||
-                            subData.name || subData.user?.name || subData.user?.verifiedName || subName
-                    }
-                }
-
-                const cleanName = String(subName).trim().toLowerCase().replace(/[^a-z0-9]/g, '')
-
-                let myPrefixes = []
-                if (this.customPrefix) {
-                    // Si el customPrefix no termina en "/", lo agregamos.
-                    // Evita que customPrefix="P" convierta "P/menu" en "//menu"
-                    const cp = String(this.customPrefix)
-                    myPrefixes.push(cp.endsWith('/') ? cp : cp + '/')
-                }
-                if (cleanName.length > 0) {
-                    myPrefixes.push(`${cleanName[0]}/`)
-                    if (cleanName.length > 1) myPrefixes.push(`${cleanName}/`)
-                }
-
-                // Log de diagnóstico: máximo 1 línea cada 30s por conexión
-                if (!this.__lastPrefixLog || Date.now() - this.__lastPrefixLog > 30000) {
-                    this.__lastPrefixLog = Date.now()
-                    console.log(chalk.magenta(`[SUBBOT ${currentBotDigits || '?'}] nombre="${subName}" limpio="${cleanName}" prefijos=${JSON.stringify(myPrefixes)} msg="${textTrimmed.slice(0, 25)}"`))
-                }
-
-                let matchedPrefix = myPrefixes.find(p => textTrimmed.toLowerCase().startsWith(p.toLowerCase()))
-
-                // Último recurso: si no pudimos resolver el nombre (prefijos vacíos),
-                // aceptamos cualquier "letra/" para que el subbot nunca quede mudo.
-                // El log de arriba dice el nombre real para fijarlo bien después.
-                if (!matchedPrefix && myPrefixes.length === 0 && /^[a-z0-9]\//i.test(textTrimmed)) {
-                    matchedPrefix = textTrimmed.slice(0, 2)
-                }
-
                 if (!matchedPrefix) {
                     return
                 }
+            } else if (isSubBot && matchedPrefix) {
+                // FIX (sub-bot): el sub CON primacía también honra su prefijo propio.
+                // Antes el rewrite solo existía para sockets sin primacía y "P/menu"
+                // moría en silencio justo cuando el sub era el bot principal del grupo.
+            }
 
-                // Reescribimos al formato estándar, limpiando cualquier "/" ":" "#" suelto
+            // Reescribimos al formato estándar, limpiando cualquier "/" ":" "#" suelto
+            if (matchedPrefix && !startsWithStandardPrefix) {
                 const resto = textTrimmed.slice(matchedPrefix.length).replace(/^[\s/:.#!]+/, '')
                 if (!resto) return
                 m.text = '/' + resto
             }
         }
+
+        // FIX (sub-bot): la compuerta de arriba solo miraba m.text — un media SIN
+        // caption (sticker/foto/video pelado) la saltaba por completo y TODOS los
+        // sockets llegaban al loop de plugins: XP y contadores por duplicado, hooks
+        // before corridos N veces (el otro bug clásico de principal + sub en el
+        // mismo grupo). Un socket sin primacía solo participa si el mensaje trae
+        // texto con SU prefijo (el caption cuenta como texto, así que los comandos
+        // por caption del sub siguen funcionando).
+        if (!isPrimary && !m.text) return
 
         // [ PERMISOS Y METADATOS DEL GRUPO ]
         // Checamos los rangos: quién es dueño, quién es premium, y si el mensaje es nuestro.

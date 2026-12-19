@@ -2,8 +2,22 @@ import ws from 'ws'
 
 const handler = async (m, { conn, args, usedPrefix }) => {
   const ctxErr = (global.rcanalx || {})
-  
+
   try {
+    // FIX (sub-bot): dedupe por id de mensaje. En un grupo con sub-bot el MISMO
+    // mensaje llega a TODOS los sockets. El primero que lo procesa asigna el
+    // primary; si asigna a OTRO socket, ese otro re-evalúa el mismo mensaje ya
+    // como "primary" y lo ejecuta OTRA VEZ → doble "Se ha establecido..." y doble
+    // escritura (el bug clásico: "le da primary al sub y responden los dos").
+    // Solo el PRIMER socket que ve el mensaje ejecuta; los demás no-op.
+    const dedupeKey = m.key?.id ? `setprimary:${m.key.id}` : null
+    if (dedupeKey) {
+      if (!global.__dedupeSetprimary) global.__dedupeSetprimary = new Set()
+      if (global.__dedupeSetprimary.has(dedupeKey)) return
+      global.__dedupeSetprimary.add(dedupeKey)
+      if (global.__dedupeSetprimary.size > 500) global.__dedupeSetprimary.clear()
+    }
+
     if (!m.isGroup) return conn.reply(m.chat, 'ꕤ Este comando solo se puede usar en grupos.', m)
 
     const getDigits = (str) => {
