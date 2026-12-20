@@ -393,8 +393,8 @@ async function procesarMensaje(m, chatUpdate) {
             m.isCommand = true
             m.exp += plugin.exp ? parseInt(plugin.exp) : 10
 
-            // ANTIBAN: visto ✓✓ únicamente a comandos en privado que el bot va a atender
-            // (markSeen descarta grupos/estados/canales); corre en paralelo, no frena la respuesta
+            // ANTIBAN: visto ✓✓ únicamente a comandos en GRUPOS que el bot va a atender
+            // (markSeen descarta privados/estados/canales); corre en paralelo, no frena la respuesta
             global.__antiban?.markSeen?.(this, m)
 
             // ── ANTIBAN: control anti-flood y cuarentena de plugins ──
