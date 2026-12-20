@@ -103,21 +103,21 @@ Convierte tu cuenta en un bot secundario ligado a la sesión principal. **Un men
 
 ## 🛡️ Protección antiban (integrada)
 
-El bot trae una capa que trabaja sola para **parecer más humano y evitar el baneo**:
+Le metí una capa que trabaja solita para **parecer más humano y que no baneen la cuenta**:
 
 | Protección | Qué hace |
 |---|---|
-| **Visto automático** | Marca ✓✓ **solo a los comandos que le llegan en grupos** y va a atender — nunca en privados, ni a mensajes normales ni estados, con pausa humana (0.3–1.2s). SOLO visto a comandos: funciona siempre y evita baneos |
-| **Rate limiter** | Cooldown cortito (0.4s) siempre para responder rápido, si alguien empieza a spamear (5+ comandos/min) sube a 2.5s, y si pasa de 8/min lo castiga con 10s. Owners y premium van sin límite |
-| **Cooldown por comando** | Si se satura mucho un grupo, se ralentiza para evitar bans (con idea de añadir un comando para quitar ese límite) |
-| **Typing humano** | Antes de responder muestra "escribiendo..." con duración proporcional al texto y pausas naturales |
-| **Envíos espaciados** | Normal: ~100ms entre envíos, cuando hay saturación vuelve al peak 350–900ms, y si hay sobrecarga de RAM se duplican |
-| **Watchdog de conexión** | Si la sesión entra en bucle de reconexión, espacia los reintentos (backoff), ante cierres fatales (401/403/405/440) pausa 10 minutos y avisa al owner con la causa |
-| **Vigilante de sobrecarga** | Si la RAM o el lag se disparan, entra en modo preservación 5 minutos y avisa al owner (máx 1 aviso/hora) |
-| **Circuit breaker** | Un plugin que falle 5 veces en un minuto entra en cuarentena 2 minutos en vez de tirar spam de errores |
-| **Errores a la vista** | Si algo explota o no responde, guarda el plugin con error en `src/json/plugin-errors.log` y le envía mensaje al owner |
+| **Visto automático** | El coso del visto marca ✓✓ **solo en grupos y solo a los comandos** que va a atender, nunca en privado, ni a mensajes normales ni estados, con un toque humano de 0.3 a 1.2s. Solo visto a comandos, en grupos funciona siempre y evita el baneo |
+| **Rate limiter** | Siempre traigo un cooldown cortito de 0.4s para contestar rápido, si alguien se pone a spamear (5+ comandos/min) lo subo a 2.5s, y si pasa de 8/min lo castigo con 10s. Owners y premium van sin límite |
+| **Cooldown por comando** | Si se satura mucho un grupo, se pone lento para evitar bans (traigo la idea de añadir un comando para quitar ese límite) |
+| **Typing humano** | Antes de contestar el bot saca el "escribiendo...", con un tiempo acorde al largo del texto y pausas naturales |
+| **Envíos espaciados** | En normal mando los mensajes separados como unos 100ms, si hay saturación suben a 350–900ms, y si la RAM se dispara los duplico |
+| **Watchdog de conexión** | Si la sesión entra en bucle de reconexión, voy espaciando los reintentos, y con cierres fatales (401/403/405/440) me tomo 10 minutos y le aviso al owner qué fue lo que pasó |
+| **Vigilante de sobrecarga** | Si la RAM o el lag se suben demasiado, me meto en modo preservación 5 minutos y le aviso al owner (máximo 1 aviso por hora, para no estar molestando) |
+| **Circuit breaker** | Si un plugin falla 5 veces en un minuto, lo mando a cuarentena 2 minutos en vez de llenar la consola de errores |
+| **Errores a la vista** | Si algo explota o no responde, guardo el plugin con error en `src/json/plugin-errors.log` y le mando mensaje al owner |
 
-Todo es local (`lib/antiban.js`), sin dependencias nuevas, y se puede desactivar con `global.antibanCfg.enabled = false` en `src/config.js`.
+Todo vive en `lib/antiban.js`, cero dependencias nuevas, y si no lo quieres lo apagas con `global.antibanCfg.enabled = false` en `src/config.js`.
 
 <p align="center">
   <img src="./src/assets/rory-gif-2.gif" width="100%"/>
