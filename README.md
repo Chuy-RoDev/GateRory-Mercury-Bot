@@ -23,18 +23,6 @@
 
 ---
 
-## 🧭 Contenido
-
-| | |
-|---|---|
-| [❕ Información](#-información-) | [✨ Novedades](#-novedades-de-esta-versión) |
-| [🤖 Sub-Bots (Jadibot)](#-sub-bots-jadibot) | [🛡️ Créditos](#%EF%B8%8F-cr%C3%A9ditos) |
-| [✦ Comandos destacados](#-comandos-destacados) | [🛡️ Protección antiban](#%EF%B8%8F-protecci%C3%B3n-antiban-integrada) |
-| [📥 Instalación](#-instalaci%C3%B3n) | [⚙️ Configuración](#%EF%B8%8F-configuraci%C3%B3n) |
-| [📌 Notas importantes](#-notas-importantes) | [🖤 FUNCIONES](#-funciones) |
-
----
-
 ## `❕ Información 🖤`
 
 **Rory-Mercury-Bot** es un bot de WhatsApp basado en **Node.js** con la librería **@whiskeysockets/Baileys 7**. **149 comandos** (con **573 alias** en total) organizados en 11 categorías con temática gótica, listo para correr en **Termux (Android)**, **Cloud Shell** o cualquier **VPS Linux**.
@@ -45,14 +33,14 @@
 
 ## ✨ Novedades de esta versión
 
-- 🤖 **Sub-bots sin "responden los dos"** — el bug clásico entre principal y sub está cazado y probado: `/setprimary` corre **una sola vez** (dedupe por id de mensaje), los comandos exentos ya no se ejecutan doble (antes `/claim` tiraba rolls duplicados), el media sin texto ya no corre hooks por duplicado y **el sub con primacía mantiene su prefijo propio**. Ver detalle en [Sub-Bots](#-sub-bots-jadibot).
-- ⚡ **Instalación en un solo comando** — `bash instalar.sh` detecta tu entorno (Termux/Cloud Shell/VPS), verifica Node 20, instala ffmpeg y las dependencias solito.
+- 🤖 **Sub-bots sin respuestas dobles** — se corrigió y probó el problema de que contesten el principal y el sub-bot a la vez: `/setprimary` ahora se ejecuta **una sola vez** (dedupe por id de mensaje), los comandos exentos dejaron de duplicarse (antes `/claim` tiraba rolls repetidos), la media sin texto ya no dispara los hooks por duplicado y el sub-bot con primacía conserva su prefijo propio. El detalle está en [Sub-Bots](#-sub-bots-jadibot).
+- ⚡ **Instalación en un comando** — `bash instalar.sh` detecta si estás en **Termux**, **Cloud Shell** o un **VPS**, revisa que tengas Node 20 e instala ffmpeg y las dependencias por su cuenta.
+- 🧹 **Mantenimiento y limpia** — arreglé un vergo de bugs que no había arreglado por flojera: se quitaron **APIs, comandos que no usé y como 50 archivos**, stickers con audio añadidos y muchas cosas más.
+- 🛡️ **Protección y reconexión** — limitador por usuario, el bot **hace como que escribe**, tiene reconexión y avisa al owner si algo falla.
+- ✅ **Todo revisado** — se revisaron todos los comandos (158 plugins, +1400 ejecuciones de simulación), todo testeado y corregido. **No debería fallar el socket ni el sub-bot.**
+- 🪶 **Repositorio ligero** — sí bro, repo liviano: lo demás que necesites instalar, **no**. Unos 27 MB con todo y los gifs HD de Rory, sin `node_modules` ni datos sensibles en el historial.
+- 🎴 **Gacha** — pocos personajes de momento, pensado añadir más a futuro.
 - 🚀 **Descargas re-reparadas** — las APIs de descargas se mueren seguido, así que cada comando (YouTube, TikTok, Instagram, Facebook, ChatGPT, MediaFire, Spotify, Pinterest, subidas y gifs) se probó en vivo contra 4 bots conocidos y quedó con cadena de respaldo: si una API se cae, la siguiente entra sola.
-- 🧹 **Mantenimiento profundo (dic 2026)** — 51 archivos corregidos: 6 APIs muertas fuera, `/twitter` vía **FxTwitter**, IA vía **POST /openai con cola de 45s**, `/waifu` con safebooru, stickers con deadline de 4 min y tope 1MB, la cola anti-ban del r34 ya no la borra el limpiador de tmp, owners leíbles desde `.env` y código muerto eliminado.
-- 🛡️ **Capa antiban integrada** — rate-limiter por usuario, typing humano con pausas naturales, watchdog de reconexión con backoff, circuit breaker de plugins y avisos al owner. 0 dependencias nuevas.
-- 🧪 **158 plugins auditados** — más de 1400 ejecuciones de simulación; bugs de inyección, path traversal y crashes corregidos. El router principal/sub tiene **suite de simulación propia** (10 escenarios).
-- 🔒 **Repo liviano y limpio** — unos 27 MB con todo y los gifs HD de Rory, sin `node_modules`: clonas, `npm install` y listo. Sin datos sensibles en el historial.
-- 🎴 **16 personajes de gacha** con arte verificado de AniList.
 - 🤖 **Robot de CI** — en cada push un workflow revisa la sintaxis de todos los `.js` (no ejecuta nada del bot).
 
 <p align="center">
@@ -69,11 +57,11 @@ Convierte tu cuenta en un bot secundario ligado a la sesión principal. **Un men
 
 | Comando | Qué hace |
 |---|---|
-| `/jadibot` · `/subbot` · `/serbot` · `/qr` | Vincula tu cuenta escaneando un **QR** |
-| `/code` | Vincula con **código de 8 dígitos** (para el número que lo pide) |
-| `/infobot` | Lista de sockets activos y su estado |
-| `/setprimary @bot` | Elige **quién manda** en el grupo (solo admins). Si el primario se cae, el principal hereda solo |
-| `/botresetall` | Restablece la config del grupo |
+| `/jadibot` · `/subbot` · `/serbot` · `/qr` | Vincula tu cuenta escaneando un **QR** (sigue en beta, intentando arreglarlo) |
+| `/code` | Te vincula con un **código de 8 dígitos** |
+| `/infobot` | Muestra los **sockets activos** y cómo andan |
+| `/setprimary @bot` | Define **quién será el bot del grupo** |
+| `/botresetall` | Reinicia el bot (**pfp, nombre, moneda**) |
 
 ### ¿Quién responde qué? (comprobado con simulación)
 
@@ -110,29 +98,15 @@ flowchart TD
 
 ---
 
-## ✦ Comandos destacados
+## ✦ Comandos pulidos esta versión
 
-### 🔞 `/r34` — Rule34 con flujo completo
-
-| Cómo lo llamas | Qué hace |
+| Comando | Qué hace |
 |---|---|
-| `/r34 (tag)` | **Directo en mixto**: hasta 25 imágenes + 25 vídeos en un álbum |
-| `/r34 (tag) video 50` | **Directo solo vídeos** (máx. 50, sin número usa 25) |
-| `/r34 (tag) mix 10` | Mixto con cantidad personalizada (máx. 25 de cada) |
-| `/r34vid (tag)` · `/rulevid (tag)` | Igual que `video` directo |
-| `/r34 (tag) imagen` o `/r34 (tag) menu` | **Pasos con menú** (única forma de pedir solo imágenes) |
-
-Los **pasos** son: te muestra cuántos posts tiene el tag → *"Este tag ya existe, ¿es correcto?"* (respondes **Si/No**) → menú de formato (`videos`, `imagenes`, `mixto`, o cantidad como `videos 20`) — si respondes **No**, te lista tags parecidos numerados y eliges por número. Si el tag no existe, la lista de parecidos sale de una vez. Topes: vídeos 50, imágenes 50, mixto 25 de cada. `cancelar` aborta la sesión (dura 5 min). El `/r34` tiene cooldown de **45 s por chat** (owners/premium libres) para proteger la sesión de WhatsApp.
-
-### 🎨 Otras mejoras recientes
-
-- **`/personalidad rory|generico`** — cambia la voz del bot (mensajes de errores, menús) entre Rory Mercury y bot genérico.
-- **`/s` · `/sticker` · `/stiker`** unificados: acepta imagen, vídeo (≤15 s), sticker (re-marca sin re-encodar) y **URLs**; marca personalizada con `pack • autor`; si ffmpeg falla, usa servidores web de respaldo. Deadline de 4 min por sticker para que `/shd` nunca se cuelgue.
-- **`/twitter` · `/x`** re-escritos: API pública de FxTwitter con respaldo vxtwitter — video, foto y **álbum de varias fotos**.
-- **`/ia` · `/chatgpt`** vía POST /openai con cola de 45s (el límite real de la API gratuita) — sin respuestas cortadas.
-- **`/update` · `/fix` · `/actualizar` · `/up`** unificados: `git stash` + `pull` + reinicio automático de pm2, con reporte de archivos cambiados y detección de conflictos locales.
-- **Anti-spam por comando**: comandos pesados tienen cooldown por chat configurable en `lib/cooldown.js`.
-- **Errores visibles**: si un plugin falla, verás `[PLUGIN-ERROR] hora · archivo · mensaje` en consola, se guarda en `src/json/plugin-errors.log` (ya no lo borra el limpiador de tmp) y se avisa al owner por WhatsApp.
+| `/personalidad rory\|generico` | Le puse textos **como si fuera la waifu** — si la quieres comportando como un bot normal: `/personalidad generico` |
+| `/s` · `/saudio` · `/smax` · `/shd` | **Sticker, sticker con audio y sticker en máxima calidad.** Videos de hasta **15 s** renderizados a **512x512**; si falla, avisa. `/shd` hace lo mismo que `/smax`. Acepta imagen, sticker (re-marca sin re-encodar) y URLs, con marca personalizada `pack • autor` y deadline de 4 min para que nunca se cuelgue |
+| `/ia` · `/chatgpt` | Funciona — con límite de **45 s** por la API gratis (cola incluida para que la respuesta no se corte) |
+| `/update` · `/fix` · `/actualizar` · `/up` | Actualiza a la última versión de **GitHub**; si corre en **pm2**, lo reinicia. Reporta los archivos que cambiaron y detecta conflictos locales |
+| `/twitter` · `/x` | Vía FxTwitter con respaldo vxtwitter — video, foto y **álbum de varias fotos** |
 
 ---
 
@@ -142,13 +116,15 @@ El bot trae una capa que trabaja sola para **parecer más humano y evitar el ban
 
 | Protección | Qué hace |
 |---|---|
-| **Visto automático** | Marca ✓✓ leídos únicamente los comandos que le escriben en privado y que va a atender (nunca mensajes normales ni grupos), con una pausa humana (0.3–1.2s) |
-| **Rate limiter** | Cooldown bajo (0.4s) siempre, respuesta rápida, si un usuario satura (5+ comandos/min) el cooldown vuelve a 2.5s, y al pasar el tope de 8/min castiga con 10s. Owners y premium sin límite |
+| **Visto automático** | Marca ✓✓ **solo a los comandos que le llegan en grupos** y va a atender — nunca en privados, ni a mensajes normales ni estados, con pausa humana (0.3–1.2s). SOLO visto a comandos: funciona siempre y evita baneos |
+| **Rate limiter** | Cooldown cortito (0.4s) siempre para responder rápido; si alguien empieza a spamear (5+ comandos/min) sube a 2.5s, y si pasa de 8/min lo castiga con 10s. Owners y premium van sin límite |
+| **Cooldown por comando** | Si se satura mucho un grupo, se ralentiza para evitar bans (con idea de añadir un comando para quitar ese límite) |
 | **Typing humano** | Antes de responder muestra "escribiendo..." con duración proporcional al texto y pausas naturales |
 | **Envíos espaciados** | Normal: ~100ms entre envíos, cuando hay saturación vuelve al peak 350–900ms, y si hay sobrecarga de RAM se duplican |
 | **Watchdog de conexión** | Si la sesión entra en bucle de reconexión, espacia los reintentos (backoff), ante cierres fatales (401/403/405/440) pausa 10 minutos y avisa al owner con la causa |
 | **Vigilante de sobrecarga** | Si la RAM o el lag se disparan, entra en modo preservación 5 minutos y avisa al owner (máx 1 aviso/hora) |
 | **Circuit breaker** | Un plugin que falle 5 veces en un minuto entra en cuarentena 2 minutos en vez de tirar spam de errores |
+| **Errores a la vista** | Si algo explota o no responde, guarda el plugin con error en `src/json/plugin-errors.log` y le envía mensaje al owner |
 
 Todo es local (`lib/antiban.js`), sin dependencias nuevas, y se puede desactivar con `global.antibanCfg.enabled = false` en `src/config.js`.
 
