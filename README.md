@@ -35,9 +35,9 @@
 
 - 🤖 **Sub-bots sin respuestas dobles** — se corrigió y probó el problema de que contesten el principal y el sub-bot a la vez: `/setprimary` ahora se ejecuta **una sola vez** (dedupe por id de mensaje), los comandos exentos dejaron de duplicarse (antes `/claim` tiraba rolls repetidos), la media sin texto ya no dispara los hooks por duplicado y el sub-bot con primacía conserva su prefijo propio. El detalle está en [Sub-Bots](#-sub-bots-jadibot).
 - ⚡ **Instalación en un comando** — `bash instalar.sh` detecta si estás en **Termux**, **Cloud Shell** o un **VPS**, revisa que tengas Node 20 e instala ffmpeg y las dependencias por su cuenta.
-- 🧹 **Mantenimiento y limpia** — arreglé un vergo de bugs que no había arreglado por flojera: se quitaron **APIs, comandos que no usé y como 50 archivos**, stickers con audio añadidos y muchas cosas más.
+- 🧹 **Mantenimiento y limpia** — arreglé un vergo de bugs que no había arreglado por flojera: **51 archivos corregidos**, APIs y comandos que no usé fuera, stickers con audio añadidos y muchas cosas más.
 - 🛡️ **Protección y reconexión** — limitador por usuario, el bot **hace como que escribe**, tiene reconexión y avisa al owner si algo falla.
-- ✅ **Todo revisado** — se revisaron todos los comandos (158 plugins, +1400 ejecuciones de simulación), todo testeado y corregido. **No debería fallar el socket ni el sub-bot.**
+- ✅ **Todo revisado** — se revisaron todos los comandos (157 plugins, +1400 ejecuciones de simulación), todo testeado y corregido. **No debería fallar el socket ni el sub-bot.**
 - 🪶 **Repositorio ligero** — sí bro, repo liviano: lo demás que necesites instalar, **no**. Unos 27 MB con todo y los gifs HD de Rory, sin `node_modules` ni datos sensibles en el historial.
 - 🎴 **Gacha** — pocos personajes de momento, pensado añadir más a futuro.
 - 🚀 **Descargas re-reparadas** — las APIs de descargas se mueren seguido, así que cada comando (YouTube, TikTok, Instagram, Facebook, ChatGPT, MediaFire, Spotify, Pinterest, subidas y gifs) se probó en vivo contra 4 bots conocidos y quedó con cadena de respaldo: si una API se cae, la siguiente entra sola.
@@ -61,7 +61,7 @@ Convierte tu cuenta en un bot secundario ligado a la sesión principal. **Un men
 | `/code` | Te vincula con un **código de 8 dígitos** |
 | `/infobot` | Muestra los **sockets activos** y cómo andan |
 | `/setprimary @bot` | Define **quién será el bot del grupo** |
-| `/botresetall` | Reinicia el bot (**pfp, nombre, moneda**) |
+| `/botresetall` | Reinicia la config del bot en el grupo (**nombre, banner, moneda**), todo vuelve a los valores de fábrica |
 
 ### ¿Quién responde qué? (comprobado con simulación)
 
@@ -114,7 +114,7 @@ Le metí una capa que trabaja solita para **parecer más humano y que no baneen 
 | **Envíos espaciados** | Envía comandos cada 100ms, si se satura sube a 350–900ms |
 | **Watchdog de conexión** | Si la sesión entra en reconexiones, hace reintentos. Si no lo logra, deja de responder por 10m, cuando vuelve le manda un mensaje al owner de qué pasó |
 | **Vigilante de sobrecarga** | Si la RAM se sube muchísimo, deja de responder por 5m y avisa al owner (perez xd) |
-| **Circuit breaker** | Si un plugin/comando falla, deja de responder ese comando por 2m |
+| **Circuit breaker** | Si un plugin/comando falla 5 veces en un minuto, deja de responder ese comando por 2m |
 | **Errores a la vista** | Si algo explota o no responde, se guarda el error en `src/json/plugin-errors.log` y se lo manda al owner |
 
 Todo vive en `lib/antiban.js`, cero dependencias nuevas, y si no lo quieres lo apagas con `global.antibanCfg.enabled = false` en `src/config.js`.
