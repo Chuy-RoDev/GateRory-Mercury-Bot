@@ -76,15 +76,6 @@ Convierte tu cuenta en un bot secundario ligado a la sesión principal. **Un men
 
 > Los subs responden con **su prefijo propio**: la inicial o el nombre completo de la cuenta + `/` — ejemplos: `P/menu`, `pedro/menu`. El primario además acepta los prefijos estándar (`/ : 💙`).
 
-```mermaid
-flowchart TD
-    M["💬 Mensaje en el grupo"] --> R{"Router: ¿quién es el primario del chat?"}
-    R -->|"prefijo estándar / : 💙"| P["🖤 El primario responde"]
-    R -->|"prefijo propio del sub (P/…)"| S["🤖 Ese sub responde"]
-    R -->|"media sin texto"| G["Solo lo procesa el primario<br/>(cero XP/hooks duplicados)"]
-    P -.->|"si el primario muere"| H["El principal hereda el grupo solo"]
-```
-
 > 🔧 *Si el dueño quiere bloquear que usen `/jadibot`: `/jadibotmd off` (owners). El límite es de **50 subs activos**.*
 
 ---
@@ -103,9 +94,9 @@ flowchart TD
 | Comando | Qué hace |
 |---|---|
 | `/personalidad rory\|generico` | Le puse textos **como si fuera la waifu** — si la quieres comportando como un bot normal: `/personalidad generico` |
-| `/s` · `/saudio` · `/smax` · `/shd` | **Sticker, sticker con audio y sticker en máxima calidad.** Videos de hasta **15 s** renderizados a **512x512**; si falla, avisa. `/shd` hace lo mismo que `/smax`. Acepta imagen, sticker (re-marca sin re-encodar) y URLs, con marca personalizada `pack • autor` y deadline de 4 min para que nunca se cuelgue |
+| `/s` · `/saudio` · `/smax` · `/shd` | **Sticker, sticker con audio y sticker en máxima calidad.** Videos de hasta **15 s** renderizados a **512x512**, si falla, avisa. `/shd` hace lo mismo que `/smax`. Acepta imagen, sticker (re-marca sin re-encodar) y URLs, con marca personalizada `pack • autor` y deadline de 4 min para que nunca se cuelgue |
 | `/ia` · `/chatgpt` | Funciona — con límite de **45 s** por la API gratis (cola incluida para que la respuesta no se corte) |
-| `/update` · `/fix` · `/actualizar` · `/up` | Actualiza a la última versión de **GitHub**; si corre en **pm2**, lo reinicia. Reporta los archivos que cambiaron y detecta conflictos locales |
+| `/update` · `/fix` · `/actualizar` · `/up` | Actualiza a la última versión de **GitHub**, si corre en **pm2**, lo reinicia. Reporta los archivos que cambiaron y detecta conflictos locales |
 | `/twitter` · `/x` | Vía FxTwitter con respaldo vxtwitter — video, foto y **álbum de varias fotos** |
 
 ---
@@ -117,7 +108,7 @@ El bot trae una capa que trabaja sola para **parecer más humano y evitar el ban
 | Protección | Qué hace |
 |---|---|
 | **Visto automático** | Marca ✓✓ **solo a los comandos que le llegan en grupos** y va a atender — nunca en privados, ni a mensajes normales ni estados, con pausa humana (0.3–1.2s). SOLO visto a comandos: funciona siempre y evita baneos |
-| **Rate limiter** | Cooldown cortito (0.4s) siempre para responder rápido; si alguien empieza a spamear (5+ comandos/min) sube a 2.5s, y si pasa de 8/min lo castiga con 10s. Owners y premium van sin límite |
+| **Rate limiter** | Cooldown cortito (0.4s) siempre para responder rápido, si alguien empieza a spamear (5+ comandos/min) sube a 2.5s, y si pasa de 8/min lo castiga con 10s. Owners y premium van sin límite |
 | **Cooldown por comando** | Si se satura mucho un grupo, se ralentiza para evitar bans (con idea de añadir un comando para quitar ese límite) |
 | **Typing humano** | Antes de responder muestra "escribiendo..." con duración proporcional al texto y pausas naturales |
 | **Envíos espaciados** | Normal: ~100ms entre envíos, cuando hay saturación vuelve al peak 350–900ms, y si hay sobrecarga de RAM se duplican |
