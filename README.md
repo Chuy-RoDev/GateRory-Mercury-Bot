@@ -27,9 +27,9 @@
 | | | |
 |---|---|---|
 | [Sobre el proyecto](#sobre-el-proyecto) | [Novedades](#novedades-de-esta-versión) | [Sub-Bots](#sub-bots-jadibot) |
-| [Comandos destacados](#comandos-destacados) | [Protección antiban](#protección-antiban) | [Instalación](#instalación) |
-| [Configuración](#configuración) | [Notas importantes](#notas-importantes) | [Módulos](#módulos) |
-| [Créditos](#créditos) | | |
+| [Comandos destacados](#comandos-destacados) | [Protección antiban](#protección-antiban) | [Antiraid](#antiraid) |
+| [Instalación](#instalación) | [Configuración](#configuración) | [Notas importantes](#notas-importantes) |
+| [Módulos](#módulos) | [Créditos](#créditos) | | |
 
 ---
 
@@ -51,6 +51,7 @@ Rory-Mercury-Bot es un bot de WhatsApp construido con **Node.js** y la librería
 
 ## Novedades de esta versión
 
+- **Antiraid de verdad.** El bot registra cuándo entra cada miembro: si un admin le da admin a un recién llegado, queda en vigilancia y se avisa a todos los admins; si ese admin degrada a alguien, el bot degrada automáticamente al vigilado y a quien lo promovió. Se configura por grupo con `/antiraid on [horas]`. Más detalles en [Antiraid](#antiraid).
 - **Sub-bots sin respuestas dobles.** Corregimos el caso en que el bot principal y un sub-bot contestaban al mismo tiempo. Ahora `/setprimary` se ejecuta una sola vez (deduplicado por id de mensaje), los comandos exentos ya no se repiten (antes `/claim` lanzaba tiradas duplicadas), la media sin texto no dispara los hooks dos veces y el sub-bot con primacía conserva su propio prefijo. Más detalles en [Sub-Bots](#sub-bots-jadibot).
 - **Instalación en un solo comando.** `bash instalar.sh` detecta si estás en **Termux**, **Cloud Shell** o un **VPS**, verifica Node 20, instala ffmpeg y las dependencias.
 - **Mantenimiento general.** Se corrigieron **51 archivos**, se eliminaron APIs y comandos sin uso y se añadieron stickers con audio.
@@ -123,12 +124,26 @@ El bot incluye una capa de protección que actúa de forma automática para comp
 | **Cooldown por comando** | Si un grupo se satura, las respuestas se ralentizan para evitar el baneo del socket. Esta función se puede retirar en una versión futura |
 | **Indicador de escritura** | Antes de responder, el bot muestra que está escribiendo, simulando a una persona |
 | **Envíos espaciados** | Envía comandos cada 100 ms. Si el sistema se satura, la pausa sube a entre 350 y 900 ms |
-| **Vigilancia de conexión** | Si la sesión entra en un ciclo de reconexiones, reintenta. Si no logra recuperarse, deja de responder durante 10 minutos y después avisa al owner |
-| **Vigilancia de memoria** | Si el consumo de RAM aumenta de forma excesiva, el bot pausa las respuestas durante 5 minutos y notifica al owner |
+| **Vigilancia de conexión** | Si la sesión entra en un ciclo de reconexiones, aplica pausas crecientes (backoff) en vez de martillear los servidores. Tras un código fatal (401/403/405/440/411) o 5 reintentos fallidos, espera 10 minutos antes de volver a intentar; cuando la sesión se reestablece, avisa al owner con la causa exacta |
+| **Vigilancia de memoria** | Si el consumo de RAM o el lag del sistema crece de forma excesiva, ralentiza los envíos durante 5 minutos (modo preservación) y notifica al owner |
 | **Cortacircuitos** | Si un plugin o comando falla 5 veces en un minuto, se desactiva temporalmente durante 2 minutos |
 | **Registro de errores** | Los errores se guardan en `src/json/plugin-errors.log` y se envían al owner |
 
 Toda la lógica vive en `lib/antiban.js`, sin dependencias adicionales. Para desactivarla, establece `global.antibanCfg.enabled = false` en `src/config.js`.
+
+## Antiraid
+
+Protección contra la táctica de raid clásica: un admin corrupto (o engañado) le da admin a una cuenta recién llegada y esa cuenta empieza a degradar gente.
+
+| Momento | Qué hace el bot |
+|---|---|
+| **Cada miembro nuevo** | Registra la hora de ingreso de cada miembro que entra al grupo |
+| **Promoción sospechosa** | Si un admin le da admin a alguien con menos de X tiempo en el grupo (24 h por defecto), el nuevo admin queda *en vigilancia* y el bot menciona a todos los admins para que confirmen la acción |
+| **Abuso del vigilado** | Si ese admin vigilado le quita el admin a alguien, el bot le quita el admin a él **y a quien lo promovió**, automáticamente, y alerta a los admins para revisar si fue un falso positivo o actuó bien |
+
+- Se activa por grupo con `/antiraid on` (solo el propietario del bot). La ventana se cambia con `/antiraid on 12` (12 horas) y el estado se consulta con `/antiraid estado`.
+- Cero falsos positivos: nunca acusa a miembros cuyo ingreso no pudo registrar (por ejemplo, los que ya estaban en el grupo antes de activarlo), ni cuenta las promociones o degradaciones que el bot hace por sus propios comandos (`/promover`, `/quitarpoder`).
+- Si el bot no es admin en el grupo, no puede quitar rangos: la alerta sale igual, avisando a los admins de la situación.
 
 <div align="center">
   <img src="./src/assets/rory-gif-2.gif" width="100%" alt="Rory Mercury"/>
