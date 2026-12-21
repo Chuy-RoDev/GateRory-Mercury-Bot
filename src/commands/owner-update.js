@@ -49,7 +49,9 @@ var handler = async (m, { conn, text, isROwner }) => {
         } catch (error) {
             console.error(error)
         }
-        const errorMessage2 = '⚠︎ Ocurrió un error inesperado al actualizar.'
+        // FIX: era const y el += del mensaje de error crasheaba el propio catch
+        // ("Assignment to constant variable") — así nunca llegaba el aviso real.
+        let errorMessage2 = '⚠︎ Ocurrió un error inesperado al actualizar.'
         if (e.message) errorMessage2 += `\n⚠︎ Mensaje de error: ` + e.message
         return conn.reply(m.chat, errorMessage2, m)
     }
