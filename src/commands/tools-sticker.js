@@ -94,11 +94,11 @@ let handler = async (m, { conn, args, command }) => {
                 if (out) stiker = await sticker(false, out, pack, author).catch(() => null)
             }
         } else {
-            // ── sticker CON SONIDO (beta de WhatsApp): los videos con pista de
-            // audio salen solos con sonido (o si se pidió el flag 'audio'); 'mudo'
-            // conserva el clásico silencioso. El motor de lib/sticker.js devuelve
-            // { sticker, audio } que CABEN en el tope JUNTOS; si la beta falla al
-            // enviar, sale el mismo sticker sin audio en vez de romper.
+            // ── sticker CON SONIDO: el video con pista de audio sale solo con
+            // sonido (o si se pidió el flag 'audio'); 'mudo' conserva el clásico
+            // silencioso. El motor de lib/sticker.js embebe el audio DENTRO del
+            // mp4 (mecanismo oficial de WhatsApp) y lo devuelve dentro del tope;
+            // si el envío estándar falla, cae el sticker clásico sin romper.
             if (!mudoPedido && /video/i.test(mime)) {
                 const vaConSonido = sonidoPedido || await videoTieneAudio(buffer).catch(() => false)
                 if (vaConSonido) {
