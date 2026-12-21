@@ -11,6 +11,7 @@ import path from "path"
 import pino from 'pino'
 import chalk from 'chalk'
 import { makeWASocket } from '../../lib/simple.js'
+import { crearAntiraidHandler } from '../../lib/antiraid.js'
 import { fileURLToPath } from 'url'
 import { Boom } from '@hapi/boom'
 
@@ -253,6 +254,11 @@ export async function roryJadiBot(options) {
     // SEGUNDO: Registrar connection listeners
     sock.ev.on('connection.update', connectionUpdate)
     sock.ev.on('creds.update', saveCreds)
+
+    // ANTIRAID: mismas protecciones que el bot principal (toggle por grupo,
+    // estado en la db compartida)
+    sock.antiraidHandler = crearAntiraidHandler(sock)
+    sock.ev.on('group-participants.update', sock.antiraidHandler)
 
     // TERCERO: Registrar mensajes SOLO si handler existe
     if (sock_handler) {

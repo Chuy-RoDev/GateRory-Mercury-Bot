@@ -10,6 +10,7 @@ import Pino from 'pino'
 import { Boom } from '@hapi/boom'
 import { makeWASocket, protoType, serialize } from './lib/simple.js'
 import store from './lib/store.js'
+import { crearAntiraidHandler } from './lib/antiraid.js'
 import pkg from 'google-libphonenumber'
 import { spawn } from 'child_process'
 import readline from 'readline'
@@ -441,6 +442,11 @@ if (sender.includes('@lid')) {
         console.error('MuteHandler error:', e)
     }
 }
+
+    // ANTIRAID — listener de group-participants.update (alta/promote/demote).
+    // FIX: antes aquí abajo se registraba conn.antiraidHandler SIN estar
+    // definido (undefined). Ahora la fábrica de lib/antiraid.js lo crea.
+    conn.antiraidHandler = crearAntiraidHandler(conn)
 
     conn.ev.on('messages.upsert', conn.handler)
     conn.ev.on('messages.upsert', conn.muteHandler)
