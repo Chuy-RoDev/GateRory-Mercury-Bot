@@ -50,7 +50,11 @@ const ALIAS = {
     // NSFW
     'waifunsfw': 'nsfwwaifu', 'nsfwwaifu': 'nsfwwaifu',
     'nekonsfw': 'nsfwneko', 'nsfwneko': 'nsfwneko',
-    'ero': 'ero', 'trap': 'trap', 'blowjob': 'blowjob',
+    'ero': 'ero', 'trap': 'trap',
+    // FIX: 'blowjob' estaba AQUÍ y también en nsfw-reactions.js — el loader
+    // (module.default || module) deja vivo solo el primero que carga y el otro
+    // quedaba sombreado. La familia de reacciones (bj/mamada/cum/fuck) vive en
+    // nsfw-reactions.js: ahí queda /blowjob.
 }
 
 // ── FETCHERS ─────────────────────────────────────────────────

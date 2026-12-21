@@ -70,5 +70,5 @@ let handler = async (m, { conn, usedPrefix, command }) => {
 
 handler.help = ['love @persona', 'love @persona1 @persona2']
 handler.tags = ['diversion']
-handler.command = ['Shipear', 'ship', 'compatibilidad']
+handler.command = ['shipear', 'ship', 'compatibilidad']
 export default handler
