@@ -94,7 +94,7 @@ Comportamiento comprobado mediante simulación:
 | `/setprimary` | Responde **una sola vez**, quien tenga la primacía | No responde (deduplicado por id) |
 | Sub-bot caído con primacía | Hereda el grupo de forma automática | (no aplica) |
 
-> Los sub-bots responden con **su propio prefijo**: la inicial o el nombre completo de la cuenta seguido de `/`. Por ejemplo, `P/menu` o `pedro/menu`. El bot principal además acepta los prefijos estándar `/`, `:` y `💙`.
+> Los sub-bots responden con **su propio prefijo**: la inicial o el nombre completo de la cuenta seguido de `/`. Por ejemplo, `P/menu` o `pedro/menu`. El bot principal además acepta los prefijos estándar `/`, `:` y `🖤`.
 
 > Si el owner quiere impedir el uso de `/jadibot`, puede ejecutar `/jadibotmd off`. El límite es de **50 sub-bots activos**.
 
@@ -261,7 +261,7 @@ Edita el archivo `src/config.js`:
 |---|---|---|
 | `global.owner` | Tu número con código de país | `["58XXXXXXXXXX"]` |
 | `global.botname` | Nombre del bot | `"Rory Mercury"` |
-| `global.prefix` | Prefijos de los comandos | `[":", "💙", "/"]` |
+| `global.prefix` | Prefijos de los comandos | `["/", ":", "🖤"]` |
 | `global.currency` | Moneda del sistema RPG | `"Soul-Coins 🖤"` |
 | `global.modes.nsfw` | NSFW activado por defecto | `false` |
 | `global.modes.gacha` | Gacha activado por defecto | `true` |
@@ -269,7 +269,7 @@ Edita el archivo `src/config.js`:
 | `global.modes.welcome` | Bienvenida activada por defecto | `false` |
 | `global.modes.antilink` | Antilink activado por defecto | `false` |
 
-> El bot acepta tres prefijos: `:`, `💙` y `/`. Por ejemplo, `:menu`, `💙menu` o `/menu`.
+> El bot acepta tres prefijos: `/`, `:` y `🖤`. Por ejemplo, `/menu`, `:menu` o `🖤menu`.
 
 ### Opcional: archivo `.env`
 
@@ -291,6 +291,7 @@ Si prefieres mantener los números de los owners fuera del código, copia `.env.
 - El bot responde en **chats privados y grupos**. Los comandos de administración solo funcionan en grupos y requieren que quien los ejecuta sea admin.
 - El owner puede operar desde un chat privado con `restart`, `update`, `join` y `reload`.
 - Si el bot reacciona con ⏳ a un comando, el **limitador antiban** está activo. Espera unos segundos. Los owners y usuarios premium no tienen límite.
+- Si el bot "no hace caso" a alguien, revisa si está activo el **modo admin** (`/onlyadmin`) o el **modo solo creador** (`/onlycc`). Ahora el bot avisa qué modo está activo y con qué comando se quita en vez de quedarse callado.
 - Cloud Shell cierra la sesión por inactividad, pero la sesión queda guardada en `Sessions/`.
 - `ffmpeg` puede perderse entre sesiones. El bot lo reinstala automáticamente al iniciar.
 - La base de datos es compartida entre todas las sesiones (`src/database/database.json`).
