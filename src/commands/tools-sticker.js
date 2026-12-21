@@ -57,7 +57,7 @@ let handler = async (m, { conn, args, command }) => {
                 await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
                 return await conn.sendMessage(m.chat, { react: { text: '✔️', key: m.key } })
             }
-            return conn.reply(m.chat, 'ꕤ Envía o cita una imagen, video o sticker para hacer sticker.\n> También acepta un *URL* de imagen: *' + (m.usedPrefix || '.') + 's https://...*.jpg\n> Y marca personalizada: *.s pack • autor*\n> Los *videos con audio* salen COMPLETOS (hasta 30s) con su sonido: *.s <video> mudo* para el clásico silencioso\n> Modos: *.s* / *.saudio* = video completo con audio a fps NATIVOS (lógica *.shd*) · *.sfull* = 30s COMPLETOS: fps 60→48, calidad 80→65, resolución 512→128 gradual · *.shd* = máxima calidad: fps intactos, calidad hasta 80, resolución hasta 256 · *.smax* = CALIDAD AL TOPE: ni calidad ni resolución se bajan JAMÁS (solo ceden fps si hace falta) y el audio queda con techo de *10s exactos*', m)
+            return conn.reply(m.chat, 'ꕤ Envía o cita una imagen, video o sticker para hacer sticker.\n> También acepta URL de imagen: *' + (m.usedPrefix || '.') + 's https://...*.jpg\n> Marca personalizada: *.s pack • autor*\n> Los videos con audio salen con su sonido (hasta 30s), *.s <video> mudo* para el clásico silencioso\n> /smax = calidad al tope (audio de 10s) · /sfull = 30s completos · /shd = máxima calidad', m)
         }
 
         if (sonidoPedido && /image|webp/i.test(mime)) {

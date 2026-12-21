@@ -107,7 +107,7 @@ global.participanteMatchea = (u, jid) =>
     global.mismoJidDominio(u?.id, jid)
 global.suittag = [cargarEnv('OWNER_SUITTAG') || "584142921488"]
 global.prems = []
-global.prefix = [":", "💙", "/"]
+global.prefix = ["/", ":", "🖤"]
 global.libreria = "Multi Device"
 global.vs = "1.5"
 global.languaje = 'Español'

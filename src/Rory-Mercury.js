@@ -62,6 +62,22 @@ async function procesarMensaje(m, chatUpdate) {
         if (!m || m.isBaileys) return
         m.exp = 0
 
+        // FIX (doble /tag): el mismo id de mensaje puede entrar dos veces —
+        // WhatsApp re-entrega el upsert, o llega el eco de lo que el propio bot
+        // relayeó (el /tag sale por relayMessage directo, no por sendMessage,
+        // así que su eco no queda marcado en ultimosEnviados). Mismo id = se
+        // procesa UNA sola vez por socket. Registro con TTL de 60s.
+        this.__idsVistos = this.__idsVistos || new Map()
+        if (m.id) {
+            if (this.__idsVistos.has(m.id)) return
+            this.__idsVistos.set(m.id, Date.now())
+            if (this.__idsVistos.size > 400) {
+                const corte = Date.now() - 60000
+                for (const [k, t] of this.__idsVistos) if (t < corte) this.__idsVistos.delete(k)
+                if (this.__idsVistos.size > 400) for (const k of [...this.__idsVistos.keys()].slice(0, 200)) this.__idsVistos.delete(k)
+            }
+        }
+
         const { sender, chat: mChat, name: mName } = m
         const db = global.db.data
 
@@ -102,7 +118,7 @@ async function procesarMensaje(m, chatUpdate) {
         }
 
         // [ PREFIJOS Y DETECCIÓN DE COMANDOS ]
-        // El bot principal responde al prefijo estándar (/ # . !). Los subbots solo responden
+        // El bot principal responde al prefijo estándar (/ : 🖤). Los subbots solo responden
         // a su prefijo propio: inicial del nombre o nombre completo + "/" (ej: "P/menu" o "perez/menu").
         // FIX (sub-bot): la lista de exentos era la fuente del bug clásico "el principal
         // y el sub responden a la vez". Exentaba setprimary/setprefix/prefix/ginfo/c/
@@ -112,11 +128,15 @@ async function procesarMensaje(m, chatUpdate) {
         // por duplicado. Ahora siguen las reglas normales de primacía. Solo autorw
         // queda exento: es feature del principal (los subs ya la bloquean arriba) y
         // así sigue alcanzable aunque un sub tenga la primacía del grupo.
-        const isExemptCmd = /^[#./!]?autorw(\s+|$)/i.test(m.text?.trim() || '')
+        const isExemptCmd = /^[/.!:🖤]?autorw(\s+|$)/i.test(m.text?.trim() || '')
 
         if (m.text && !isExemptCmd) {
             const textTrimmed = m.text.trim()
-            const startsWithStandardPrefix = /^[#./!]/i.test(textTrimmed)
+            // FIX (prefijos): la regex traía (# . / !) de la base vieja — los
+            // prefijos reales son (/ : 🖤) y con ":" o "🖤" un socket sin primacía
+            // no reconocía el comando como estándar (grupos mudos según quién
+            // tenga la primacía).
+            const startsWithStandardPrefix = /^[/.!:🖤]/i.test(textTrimmed)
 
             // [ RESOLUCIÓN DEL NOMBRE DEL SUBBOT ]
             // Probamos varias fuentes porque ninguna es 100% confiable:
@@ -352,7 +372,6 @@ async function procesarMensaje(m, chatUpdate) {
                 plugin.command === command
 
             global.comando = command
-            if (!isOwners && settings.self) return
             if (/^(NJX-|BAE5|B24E)/.test(m.id)) return
             if (!isAccept) continue
 
@@ -369,14 +388,29 @@ async function procesarMensaje(m, chatUpdate) {
                 return
             }
 
-            if (!isOwners && !m.chat.endsWith('g.us') && !/code|p|ping|qr|estado|status|infobot|botinfo|report|reportar|invite|join|logout|suggest|help|menu/gim.test(m.text)) return
+            // FIX (modos callados): los gates de self/modoadmin/onlycc antes se
+            // comían el comando sin decir NADA — el owner no sabía por qué "el bot
+            // no hace caso". Ahora AVISAN qué modo está activo y cómo se quita.
+            // Los notices van DESPUÉS de isAccept para no responder a mensajes
+            // que ni siquiera son comandos.
+            if (!isOwners && settings.self) {
+                return m.reply(`🚧 El bot está en *modo self* — solo el dueño puede usar comandos.\n> El dueño lo apaga con *${usedPrefix}self off*`)
+            }
+
+            if (!isOwners && !m.chat.endsWith('g.us') && !/code|p|ping|qr|estado|status|infobot|botinfo|report|reportar|invite|join|logout|suggest|help|menu/gim.test(m.text)) {
+                return m.reply(`🚧 En privados solo mi owner usa todos los comandos — tú puedes usar los básicos: */menu*, */ping*, */qr*, */code*...`)
+            }
 
             const wa = plugin.botAdmin || plugin.admin || plugin.group || plugin.command
-            if (chat.modoadmin && !isOwner && m.isGroup && !isAdmin && wa) return
+            if (chat.modoadmin && !isOwner && m.isGroup && !isAdmin && wa) {
+                return m.reply(`🚧 El *modo admin* está activo en este grupo — solo los admins pueden usar comandos.\n> Un admin lo apaga con *${usedPrefix}onlyadmin off*`)
+            }
 
             // onlycc: global.opts (inmediato) O la db (settings.onlycc, persistente).
             // Antes solo se leía global.opts, que index.js reconstruye en cada arranque.
-            if ((global.opts['onlycc'] || settings?.onlycc) && !isROwner && !isOwners) return
+            if ((global.opts['onlycc'] || settings?.onlycc) && !isROwner && !isOwners) {
+                return m.reply(`🚧 El bot está en *modo solo creador* (onlycc) — nadie más puede usar comandos.\n> El owner lo apaga con *${usedPrefix}onlycc off*`)
+            }
 
             const fail = plugin.fail || global.dfail
             if ((plugin.rowner || plugin.owner) && !isOwner) { fail("owner", m, this); continue }
