@@ -36,6 +36,7 @@ var handler = async (m, { conn, text, isROwner }) => {
                 execSync('npm install --no-audit --no-fund', { stdio: 'pipe', timeout: 300000 })
             } catch (e) {
                 console.error('npm install tras update:', e?.message || e)
+                await conn.reply(m.chat, `⚠️ *No pude instalar las dependencias nuevas* (${String(e?.message || e).split('\n')[0] || 'error npm'}). El bot sigue con las actuales — los stickers con sonido usan un respaldo interno, pero revisa la consola.`, m)
             }
         }
         // FIX (#34): exec sin callback emitía un evento 'error' sin manejar cuando
