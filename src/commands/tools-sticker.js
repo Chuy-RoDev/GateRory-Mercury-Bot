@@ -4,7 +4,7 @@
 // y solo cambian sus constantes (techo de segundos, piso de fps, resoluciones).
 // Combina: marca personalizada con • o |, soporte de URLs, alias 'stiker',
 // ruta rápida webp con addExif y reacciones.
-import { sticker, addExif, stickerConAudio, stickerConAudioCompleto, stickerConAudioMax, stickerMaxMudo, stickerMaxEstatico, videoTieneAudio, enviarStickerConAudio, diagnosticoFfmpeg } from '../../lib/sticker.js'
+import { sticker, addExif, stickerConAudio, stickerConAudioCompleto, stickerConAudioMax, stickerMaxMudo, stickerMaxEstatico, videoTieneAudio, enviarStickerConAudio, diagnosticoFfmpeg, VERSION_STICKER } from '../../lib/sticker.js'
 import uploadFile from '../../lib/uploadFile.js'
 import uploadImage from '../../lib/uploadImage.js'
 import { webp2png } from '../../lib/webp2mp4.js'
@@ -150,9 +150,11 @@ let handler = async (m, { conn, args, command }) => {
                         if (betaOk) {
                             // El sonido suena al TOCAR el sticker (comportamiento
                             // oficial de WhatsApp) — sin este aviso el usuario cree
-                            // que salió mudo porque no suena solo.
+                            // que salió mudo porque no suena solo. El sello de
+                            // versión deja ver si el server está corriendo el
+                            // código nuevo sin abrir consola.
                             await conn.sendMessage(m.chat, { react: { text: '🔊', key: m.key } })
-                            return conn.reply(m.chat, '🔊 Sticker con sonido — *tócalo* para escucharlo.', m)
+                            return conn.reply(m.chat, `🔊 Sticker con sonido (v${VERSION_STICKER}) — *tócalo* para escucharlo.`, m)
                         }
                         // el envío sonoro falló: se avisa la causa y cae al mudo
                         await conn.reply(m.chat, `⚠️ El sticker con sonido no salió (${causaSonido}) — te mando el sticker sin audio.`, m)
