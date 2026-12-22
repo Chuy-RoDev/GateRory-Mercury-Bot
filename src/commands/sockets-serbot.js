@@ -44,20 +44,32 @@ function msToTime(duration) {
     return `${minutes}m y ${seconds}s`
 }
 
-async function resolveRealJid(conn, chat, sender) {
+// Resuelve el número REAL del remitente (solo dígitos) para el pareo.
+// FIX (bug del owner del /code): antes, en un chat privado el groupMetadata
+// fallaba y se devolvía el JID @lid crudo; con 15-16 dígitos el flujo caía a un
+// NÚMERO HARDCODED — el código se pedía para otra línea y el teléfono del
+// usuario decía "no se pudo vincular". Ahora: si el número real no se puede
+// resolver se devuelve '' y el usuario manda /code <su número>.
+async function resolverNumeroReal(conn, chat, sender) {
     if (!sender) return ''
-    if (!sender.includes('@lid')) return sender
+    if (!sender.includes('@lid')) return sender.split('@')[0].replace(/[^0-9]/g, '')
+    try {
+        const lidKey = sender.split('@')[0]
+        const jid = global.lidResolver?.getUserInfo?.(lidKey)?.jid
+        if (jid && jid.endsWith('@s.whatsapp.net')) return jid.split('@')[0].replace(/[^0-9]/g, '')
+    } catch { }
     try {
         const meta = await conn.groupMetadata(chat).catch(() => null)
         if (meta) {
-            const participant = meta.participants.find(p =>
-                p.lid === sender || p.lid?.split('@')[0] === sender.split('@')[0]
-            )
-            if (participant?.id) return participant.id
+            const p = meta.participants.find(x => x.lid === sender || x.lid?.split('@')[0] === sender.split('@')[0])
+            if (p?.id && p.id.endsWith('@s.whatsapp.net')) return p.id.split('@')[0].replace(/[^0-9]/g, '')
         }
-    } catch {}
-    return sender
+    } catch { }
+    return ''
 }
+
+// teléfono real: 8 a 15 dígitos (E.164 sin el +)
+const esTelefonoValido = (n) => /^[0-9]{8,15}$/.test(n || '')
 
 function cleanInactiveSessions() {
     // FIX: antes se resolvía contra el cwd del proceso; si el bot no arrancaba desde la
@@ -96,9 +108,11 @@ export async function roryJadiBot(options) {
     const sessionPath = pathSubBot || pathRoryJadiBot || options.pathRoryJadiBot
     const mcode = command === 'code' || (args && args.includes('--code'))
 
-    const realSender = await resolveRealJid(conn, m?.chat, m?.sender)
-    const senderNum = realSender ? realSender.split('@')[0].replace(/[^0-9]/g, '') : ''
-    const userId = options.args?.[0]?.replace(/[^0-9]/g, '') || (senderNum.length > 13 ? "525656953441" : senderNum) || path.basename(sessionPath)
+    // FIX (bug del owner): el userId sale del nombre de la carpeta de la sesión —
+    // el handler garantiza que es un teléfono válido o una sesión existente.
+    // NUNCA se inventa un número (el hardcoded de aquí abajo era la causa del
+    // "les dice que no": el código se pedía para otra línea).
+    const userId = path.basename(sessionPath || '')
 
     const existingIdx = global.conns.findIndex(c => c?.subId === userId)
     if (existingIdx !== -1) {
@@ -108,7 +122,15 @@ export async function roryJadiBot(options) {
         global.conns.splice(existingIdx, 1)
     }
 
-    const { state, saveCreds } = await useMultiFileAuthState(sessionPath)
+    let { state, saveCreds } = await useMultiFileAuthState(sessionPath)
+    // FIX (bug del owner): una sesión vieja YA REGISTRADA no recibe qr ni puede
+    // generar código nuevo — el /code se quedaba callado o pareaba mal. En modo
+    // código se limpia y se arranca de cero.
+    if (mcode && state.creds?.registered) {
+        try { fs.rmSync(sessionPath, { recursive: true, force: true }) } catch { }
+        ;({ state, saveCreds } = await useMultiFileAuthState(sessionPath))
+        console.log(chalk.yellow(`[ SUB-BOT ] Sesión vieja registrada de +${userId} limpiada para pareo nuevo.`))
+    }
     // FIX: si fetchLatestBaileysVersion fallaba (sin red), roryJadiBot rechazaba y la
     // reconexión del subbot moría definitivamente. Sin versión explícita, Baileys usa la suya.
     let version
@@ -149,6 +171,11 @@ export async function roryJadiBot(options) {
 
         if (qr && fromCommand && !global.isSent[userId]) {
             if (mcode) {
+                if (!esTelefonoValido(userId)) {
+                    global.isSent[userId] = true
+                    await conn.sendMessage(m.chat, { text: `ꕤ No pude confirmar tu número de WhatsApp desde este chat.\n> Manda *${usedPrefix || '.'}code <tu número>* con código de país (ejemplo: *${usedPrefix || '.'}code 5215512345678*).` }, { quoted: m })
+                    return
+                }
                 if (!pairingRequested) {
                     pairingRequested = true
                     setTimeout(async () => {
@@ -305,8 +332,13 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
     }
 
     let inputNumber = args[0] ? args[0].replace(/[^0-9]/g, '') : ''
-    let realSender = await resolveRealJid(conn, m.chat, m.sender)
-    let senderNum = realSender.split('@')[0].replace(/[^0-9]/g, '')
+    // FIX (bug del owner del /code): resuelve el número REAL aunque el remitente
+    // llegue como @lid (antes caía a un número hardcoded y el teléfono del
+    // usuario rechazaba el pareo).
+    const senderNum = await resolverNumeroReal(conn, m.chat, m.sender)
+    if (inputNumber && !esTelefonoValido(inputNumber)) {
+        return conn.reply(m.chat, `ꕤ *${args[0]}* no parece un número de WhatsApp válido (8 a 15 dígitos, con código de país).`, m)
+    }
 
     // FIX (seguridad): antes cualquiera podía pasar el número de OTRA persona y tomar
     // control de su sesión Sub-Bot (se cerraba su conexión viva y se reusaban sus creds).
@@ -322,6 +354,11 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
             return m.reply(`ꕤ El número +${inputNumber} ya tiene una sesión vinculada. Solo puedes crear un Sub-Bot con tu propio número.`)
         }
         id = inputNumber
+    }
+    // FIX (bug del owner): sin número real no hay pareo — se pide el número al
+    // usuario en vez de generar un código para un número equivocado.
+    if (!esTelefonoValido(id)) {
+        return conn.reply(m.chat, `ꕤ No pude confirmar tu número de WhatsApp desde este chat.\n> Manda *${usedPrefix || '.'}code <tu número>* con código de país (ejemplo: *${usedPrefix || '.'}code 5215512345678*).`, m)
     }
 
     // FIX: se usa la ruta global (absoluta) y no la capturada al importar el módulo.

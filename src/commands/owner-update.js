@@ -26,6 +26,18 @@ var handler = async (m, { conn, text, isROwner }) => {
         const changedCount = stats ? stats.match(/\d+/g)?.[0] || '0' : '0'
 
         await conn.reply(m.chat, `\`❏ Actualización\`\n──────────────────\n\n*ꕤ Lista de Archivos*\n${files || '> ✰ sin detalles de archivos'}\n\n*ꕤ Cambios Totales: ${changedCount}*\n\n> Reiniciando...`, m)
+        // FIX (deps): si el pull trajo cambios en package.json / package-lock.json,
+        // instalar dependencias ANTES de reiniciar — sin esto un update de proto
+        // nuevo (p.ej. protococktail para los stickers con sonido) no llega al
+        // servidor y el bot arranca con el proto viejo.
+        if (/package(-lock)?\.json/.test(stdout)) {
+            try {
+                await conn.reply(m.chat, 'ꕤ El update trajo cambios de dependencias — instalando...', m)
+                execSync('npm install --no-audit --no-fund', { stdio: 'pipe', timeout: 300000 })
+            } catch (e) {
+                console.error('npm install tras update:', e?.message || e)
+            }
+        }
         // FIX (#34): exec sin callback emitía un evento 'error' sin manejar cuando
         // pm2 no está (server sin pm2) → unhandledRejection. Con callback queda
         // registrado y solo loguea.
