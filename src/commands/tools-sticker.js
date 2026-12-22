@@ -42,7 +42,23 @@ let handler = async (m, { conn, args, command }) => {
     const modoMax = cmdNombre === 'smax' || cmdNombre === 'stickermax'
 
     try {
-        const q = m.quoted ? m.quoted : m
+        let q = m.quoted ? m.quoted : m
+        // FIX (sticker citado con sonido): Baileys 7.1.0 no des-envuelve
+        // audioStickerMessage al citar (no lo conoce su extractMessageContent),
+        // así que un sticker CON sonido citado llegaba como tipo desconocido →
+        // caía al mensaje de uso. Se des-envuelve a mano y se conserva su audio
+        // interno para re-enviarlo con el nuevo pack/autor.
+        let audioInterno = null
+        const msgCrudo = q?.msg || q
+        if (msgCrudo?.audioStickerMessage?.message?.stickerMessage) {
+            const stickerSonoro = msgCrudo.audioStickerMessage.message.stickerMessage
+            q = {
+                ...q,
+                msg: stickerSonoro,
+                __stickerAudioInterno: true
+            }
+            if (stickerSonoro.audioMessage) audioInterno = stickerSonoro.audioMessage
+        }
         const mime = (q.msg || q).mimetype || q.mediaType || ''
 
         // Sin media: intentar URL; si el texto no es URL, explicar el uso
@@ -93,6 +109,19 @@ let handler = async (m, { conn, args, command }) => {
                 const out = await webp2png(buffer).catch(() => null)
                 if (out) stiker = await sticker(false, out, pack, author).catch(() => null)
             }
+            // FIX (sticker citado con sonido): si el sticker citado TRAÍA audio
+            // interno, re-enviarlo CON su sonido (antes: re-etiquetar lo dejaba
+            // mudo y parecía que el comando "no funcionaba"). El audioMessage
+            // citado ya vive en el servidor de WhatsApp — el sender lo re-usa
+            // sin re-subirlo (forma { audioMessage }).
+            if (stiker && audioInterno && !mudoPedido) {
+                const betaOk = await enviarStickerConAudio(conn, m.chat, stiker, { audioMessage: audioInterno }, m).catch((e) => {
+                    console.error('Sticker citado con sonido:', e?.message || e)
+                    return false
+                })
+                if (betaOk) return await conn.sendMessage(m.chat, { react: { text: '✔️', key: m.key } })
+                // si falla, cae al sticker mudo de abajo (re-etiquetado)
+            }
         } else {
             // ── sticker CON SONIDO: el video con pista de audio sale solo con
             // sonido (o si se pidió el flag 'audio'); 'mudo' conserva el clásico
@@ -113,8 +142,20 @@ let handler = async (m, { conn, args, command }) => {
                         return null
                     })
                     if (conSonido && Buffer.isBuffer(conSonido.sticker) && conSonido.audio) {
-                        const betaOk = await enviarStickerConAudio(conn, m.chat, conSonido.sticker, conSonido.audio, m).catch(() => false)
-                        if (betaOk) return await conn.sendMessage(m.chat, { react: { text: '✔️', key: m.key } })
+                        const betaOk = await enviarStickerConAudio(conn, m.chat, conSonido.sticker, conSonido.audio, m).catch((e) => {
+                            causaSonido = `envío: ${e?.message || e}`
+                            console.error('Sticker con sonido (envío):', e)
+                            return false
+                        })
+                        if (betaOk) {
+                            // El sonido suena al TOCAR el sticker (comportamiento
+                            // oficial de WhatsApp) — sin este aviso el usuario cree
+                            // que salió mudo porque no suena solo.
+                            await conn.sendMessage(m.chat, { react: { text: '🔊', key: m.key } })
+                            return conn.reply(m.chat, '🔊 Sticker con sonido — *tócalo* para escucharlo.', m)
+                        }
+                        // el envío sonoro falló: se avisa la causa y cae al mudo
+                        await conn.reply(m.chat, `⚠️ El sticker con sonido no salió (${causaSonido}) — te mando el sticker sin audio.`, m)
                         await conn.sendMessage(m.chat, { sticker: conSonido.sticker }, { quoted: m })
                         return await conn.sendMessage(m.chat, { react: { text: '✔️', key: m.key } })
                     }
@@ -157,6 +198,12 @@ let handler = async (m, { conn, args, command }) => {
             return conn.reply(m.chat, detalle, m)
         }
 
+        // El video tenía audio pero la ruta sonora falló en el MOTOR (no en el
+        // envío): avisar en vez de entregar el mudo en silencio — así el owner
+        // ve la causa real (p.ej. 'no cabía en 0.99MB') y no 'sigue igual'.
+        if (causaSonido && /video/i.test(mime) && !mudoPedido) {
+            await conn.reply(m.chat, `⚠️ El sticker con sonido no salió (${causaSonido}) — te mando el sticker sin audio.`, m)
+        }
         await conn.sendMessage(m.chat, { sticker: stiker }, { quoted: m })
         await conn.sendMessage(m.chat, { react: { text: '✔️', key: m.key } })
 
