@@ -4,7 +4,7 @@
 // y solo cambian sus constantes (techo de segundos, piso de fps, resoluciones).
 // Combina: marca personalizada con • o |, soporte de URLs, alias 'stiker',
 // ruta rápida webp con addExif y reacciones.
-import { sticker, addExif, stickerConAudio, stickerConAudioCompleto, stickerConAudioMax, stickerMaxMudo, stickerMaxEstatico, videoTieneAudio, enviarStickerConAudio, diagnosticoFfmpeg, VERSION_STICKER } from '../../lib/sticker.js'
+import { sticker, addExif, stickerConAudio, stickerConAudioCompleto, stickerConAudioMax, stickerMaxMudo, stickerMaxEstatico, videoTieneAudio, enviarStickerConAudio, diagnosticoFfmpeg } from '../../lib/sticker.js'
 import uploadFile from '../../lib/uploadFile.js'
 import uploadImage from '../../lib/uploadImage.js'
 import { webp2png } from '../../lib/webp2mp4.js'
@@ -29,11 +29,12 @@ let handler = async (m, { conn, args, command }) => {
     const mudoPedido = QUIERE_MUDO.test(txt)
     const txtLimpio = txt.replace(QUIERE_SONIDO, ' ').replace(QUIERE_MUDO, ' ').replace(/\s+/g, ' ').trim()
 
-    // ── modos del sticker con sonido: /sfull aplica su escalera propia (30s
-    // COMPLETOS, fps 60→48, calidad 80→65, resolución 512→128 gradual);
-    // /s, /saudio y /shd comparten la lógica premium (fps NATIVOS sin tocar,
-    // calidad hasta 80, resolución hasta 256). El dispatcher ya normaliza el
-    // comando a minúsculas — /StickerFull funciona.
+    // ── modos del sticker con sonido: /sfull aplica su escalera del spec del
+    // dueño (30s COMPLETOS, la q lo máximo que baja es a 70, fps como mínimo 48,
+    // resolución a 128 y, si NI CON ESO, último recurso: fps 40 y se envía como
+    // quedó); /s, /saudio y /shd comparten la lógica premium (fps NATIVOS sin
+    // tocar, calidad hasta 80, resolución hasta 256). El dispatcher ya normaliza
+    // el comando a minúsculas — /StickerFull funciona.
     const cmdNombre = (command || '').toLowerCase()
     const modoFull = cmdNombre === 'sfull' || cmdNombre === 'stickerfull'
     // /smax — máxima calidad (spec del owner): la calidad y la resolución JAMÁS
@@ -131,10 +132,10 @@ let handler = async (m, { conn, args, command }) => {
             if (!mudoPedido && /video/i.test(mime)) {
                 const vaConSonido = sonidoPedido || await videoTieneAudio(buffer).catch(() => false)
                 if (vaConSonido) {
-                    // /sfull usa SU escalera del spec (fps 60→48, calidad
-                    // 80→65, res 512→128); /s, /saudio y /shd la variante
-                    // premium (fps nativos, calidad hasta 80, res hasta 256);
-                    // /smax fija calidad y resolución al MÁXIMO (solo ceden fps)
+                    // /sfull usa SU escalera del spec (q 80→70, fps →48, res →128,
+                    // último recurso fps 40 como quedó); /s, /saudio y /shd la
+                    // variante premium (fps nativos, calidad hasta 80, res hasta
+                    // 256); /smax fija calidad y resolución al MÁXIMO (solo ceden fps)
                     const fnAudio = modoFull ? stickerConAudioCompleto : modoMax ? stickerConAudioMax : stickerConAudio
                     const conSonido = await fnAudio(buffer).catch((e) => {
                         causaSonido = e?.message || String(e)
@@ -148,13 +149,10 @@ let handler = async (m, { conn, args, command }) => {
                             return false
                         })
                         if (betaOk) {
-                            // El sonido suena al TOCAR el sticker (comportamiento
-                            // oficial de WhatsApp) — sin este aviso el usuario cree
-                            // que salió mudo porque no suena solo. El sello de
-                            // versión deja ver si el server está corriendo el
-                            // código nuevo sin abrir consola.
-                            await conn.sendMessage(m.chat, { react: { text: '🔊', key: m.key } })
-                            return conn.reply(m.chat, `🔊 Sticker con sonido (v${VERSION_STICKER}) — *tócalo* para escucharlo.`, m)
+                            // Solo la reacción 🔊 — el dueño pidió QUITAR el mensaje
+                            // que salía al hacer los stickers. El sonido suena al
+                            // TOCAR el sticker (comportamiento oficial de WhatsApp).
+                            return await conn.sendMessage(m.chat, { react: { text: '🔊', key: m.key } })
                         }
                         // el envío sonoro falló: se avisa la causa y cae al mudo
                         await conn.reply(m.chat, `⚠️ El sticker con sonido no salió (${causaSonido}) — te mando el sticker sin audio.`, m)
@@ -202,7 +200,7 @@ let handler = async (m, { conn, args, command }) => {
 
         // El video tenía audio pero la ruta sonora falló en el MOTOR (no en el
         // envío): avisar en vez de entregar el mudo en silencio — así el owner
-        // ve la causa real (p.ej. 'no cabía en 0.99MB') y no 'sigue igual'.
+        // ve la causa real (p.ej. 'no cabía en 1MB') y no 'sigue igual'.
         if (causaSonido && /video/i.test(mime) && !mudoPedido) {
             await conn.reply(m.chat, `⚠️ El sticker con sonido no salió (${causaSonido}) — te mando el sticker sin audio.`, m)
         }
@@ -215,7 +213,7 @@ let handler = async (m, { conn, args, command }) => {
     }
 }
 
-handler.help = ['sticker <img|url>', 'stiker', 's|saudio <video> — completo con audio, fps nativos', 'sfull <video> — 30s completos: fps 60→48, calidad 80→65, res 512→128 gradual', 'shd|saudiohd <video> — máxima calidad: fps intactos, calidad→80, res→256', 'smax <img|video> — CALIDAD AL TOPE: ni calidad ni resolución bajan JAMÁS (solo ceden fps); audio con techo de 10s exactos']
+handler.help = ['sticker <img|url>', 'stiker', 's|saudio <video> — completo con audio, fps nativos', 'sfull <video> — 30s completos: la q lo máximo que baja es a 70, fps como mínimo 48, resolución a 128; si NI con eso, fps 40 y se envía como quedó', 'shd|saudiohd <video> — máxima calidad: fps intactos, calidad→80, res→256', 'smax <img|video> — CALIDAD AL TOPE: ni calidad ni resolución bajan JAMÁS (solo ceden fps); audio con techo de 10s exactos']
 handler.tags = ['stickers']
 handler.command = ['s', 'sticker', 'stiker', 'saudio', 'sfull', 'stickerfull', 'shd', 'stickerhd', 'saudiohd', 'smax', 'stickermax']
 handler.register = true
