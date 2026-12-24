@@ -71,6 +71,61 @@ async function resolverNumeroReal(conn, chat, sender) {
 // teléfono real: 8 a 15 dígitos (E.164 sin el +)
 const esTelefonoValido = (n) => /^[0-9]{8,15}$/.test(n || '')
 
+// FIX (bug del owner del /code): cuando requestPairingCode fallaba (red del server,
+// WhatsApp rechazando el websocket — el clásico "conexión rechazada"), el catch solo
+// logueaba a consola y reseteaba flags: el usuario se quedaba ESPERANDO un código que
+// nunca llegaba, sin aviso. Ahora se reintenta 3 veces (el pareo a 2.5s de abrir el
+// socket suele chocar con el handshake a medio terminar) y si ni así, se le dice AL
+// CHAT qué pasó y cómo reintentar. pausaMs es inyectable para el test.
+export async function pedirPareoConReintentos(sock, userId, ctx = {}) {
+    const { m, conn, usedPrefix = '.', pausaMs = 4000, intentosMax = 3 } = ctx
+    let ultimoError = null
+    for (let intento = 1; intento <= intentosMax; intento++) {
+        try {
+            let code = await sock.requestPairingCode(userId)
+            code = code?.match(/.{1,4}/g)?.join('-') || code
+            global.isSent[userId] = true
+            if (conn?.sendMessage && m?.chat) {
+                await conn.sendMessage(m.chat, { text: rtxCode }, { quoted: m })
+                await conn.sendMessage(m.chat, { text: `*${code}*` }, { quoted: m })
+            }
+            return { ok: true, code }
+        } catch (e) {
+            ultimoError = e
+            console.error(chalk.red(`[ SUB-BOT ERROR ] Intento ${intento}/${intentosMax} de Pairing Code falló (+${userId}):`), e?.message || e)
+            if (intento < intentosMax) await new Promise(r => setTimeout(r, pausaMs))
+        }
+    }
+    global.isSent[userId] = false
+    if (conn?.sendMessage && m?.chat) {
+        await conn.sendMessage(m.chat, {
+            text: `⚠️ *No pude generar el código de vinculación* — WhatsApp rechazó la conexión tras ${intentosMax} intentos (${String(ultimoError?.message || ultimoError || 'error desconocido').split('\n')[0]}).\n> Suele ser la red del servidor: vuelve a mandar *${usedPrefix}code* en un minuto.`
+        }, { quoted: m }).catch(() => { })
+    }
+    return { ok: false }
+}
+
+// Aviso de "conexión rechazada/cerrada antes del pareo" — máximo 1 vez por 90s por
+// usuario para no spamear en la cadena de reconexiones.
+export async function avisoCierrePareo(userId, ctx = {}) {
+    const { m, conn, usedPrefix = '.', statusCode, ventanaMs = 90000 } = ctx
+    global.avisoCierrePareo = global.avisoCierrePareo || {}
+    const ahora = Date.now()
+    if (ahora - (global.avisoCierrePareo[userId] || 0) < ventanaMs) return false
+    global.avisoCierrePareo[userId] = ahora
+    try {
+        if (conn?.sendMessage && m?.chat) {
+            await conn.sendMessage(m.chat, {
+                text: `⚠️ La conexión con WhatsApp se *rechazó o cerró* antes de completar el pareo (código ${statusCode ?? '?'}).\n> Vuelve a mandar *${usedPrefix}code* en un minuto para generar un código nuevo.`
+            }, { quoted: m })
+            return true
+        }
+    } catch (e) {
+        console.error(chalk.red('[ SUB-BOT ERROR ] No pude avisar el cierre del pareo:'), e?.message || e)
+    }
+    return false
+}
+
 function cleanInactiveSessions() {
     // FIX: antes se resolvía contra el cwd del proceso; si el bot no arrancaba desde la
     // raíz del repo, limpiaba (y creaba) sesiones en otro árbol. Ahora usa la ruta global.
@@ -178,19 +233,11 @@ export async function roryJadiBot(options) {
                 }
                 if (!pairingRequested) {
                     pairingRequested = true
-                    setTimeout(async () => {
-                        try {
-                            let code = await sock.requestPairingCode(userId)
-                            code = code?.match(/.{1,4}/g)?.join('-') || code
-
-                            global.isSent[userId] = true
-                            await conn.sendMessage(m.chat, { text: rtxCode }, { quoted: m })
-                            await conn.sendMessage(m.chat, { text: `*${code}*` }, { quoted: m })
-                        } catch (e) {
-                            console.error('[ SUB-BOT ERROR ] Error generando Pairing Code:', e)
-                            global.isSent[userId] = false
-                            pairingRequested = false
-                        }
+                    setTimeout(() => {
+                        // FIX (conexión rechazada): 3 intentos + aviso claro al chat si
+                        // WhatsApp no deja generar el código (antes: silencio total).
+                        pedirPareoConReintentos(sock, userId, { m, conn, usedPrefix })
+                            .finally(() => { pairingRequested = false })
                     }, 2500)
                 }
             } else {
@@ -243,6 +290,13 @@ export async function roryJadiBot(options) {
             if (idx !== -1) global.conns.splice(idx, 1)
 
             delete global.isSent[userId]
+
+            // FIX (conexión rechazada): si el socket cerró SIN abrirse nunca y el usuario
+            // está en modo /code esperando su código, se le avisa una vez (no en cada
+            // reconexión) — antes esperaba indefinidamente sin saber que la conexión falló.
+            if (!isLoggedOut && mcode && fromCommand && m?.chat && !sock.isInit) {
+                await avisoCierrePareo(userId, { m, conn, usedPrefix, statusCode })
+            }
 
             if (isLoggedOut) {
                 console.log(chalk.red(`[ SUB-BOT ] Sesión de +${userId} desvinculada.`))
