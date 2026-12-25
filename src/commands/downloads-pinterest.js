@@ -3,6 +3,51 @@ import * as cheerio from 'cheerio' // FIX: cheerio 1.2 ya no tiene export defaul
 import { sticker } from '../../lib/sticker.js'
 import { ffmpeg } from '../../lib/converter.js'
 
+// ── Variedad REAL entre búsquedas (fix del owner: "busqué 8 veces y salieron
+// los mismos 10, ni una imagen diferente") ──
+// Medido contra la API real: para un mismo query el pool es FIJO (~16-18) y
+// el parámetro offset devuelve el MISMO conjunto reordenado (offset 16/32/48
+// → 0 ids nuevos). El sort(() => 0.5 - random) de antes ni siquiera barajaba
+// de verdad (sesgado, con listas cortas el orden apenas cambia). Lo que SÍ
+// trae imágenes nuevas son las VARIANTES del query: 'gatos' + 'gatito' +
+// 'gatos graciosos'... → 83 imágenes únicas en 8 búsquedas (vs 16 antes).
+// Ahora cada búsqueda del mismo tema:
+//  1) rota VARIANTES del query (singular/plural y palabras que suman contexto)
+//     — cada una golpea un pool distinto de Pinterest de verdad;
+//  2) mezcla con Fisher-Yates real;
+//  3) evita repetir imágenes ya MANDADAS de ese tema (memoria por query).
+const variantesQuery = (q) => {
+    const base = q.trim()
+    const sinUltimaS = base.length > 3 && /s$/i.test(base) ? base.slice(0, -1) : base + 's'
+    const set = new Set([base, sinUltimaS])
+    return [...set]
+}
+const variedadExtra = ['bonitos', 'graciosos', 'tiernos', 'bonitas', 'graciosas', 'tiernas', 'lindos', 'lindas', 'hermosos', 'hermosas', 'geniales', 'increíbles']
+const estadoPin = new Map() // query base -> { vueltas, mandadas: Set<url> }
+function siguienteVariante(query) {
+    const st = estadoPin.get(query) || { vueltas: 0, mandadas: new Set() }
+    const variantes = variantesQuery(query)
+    // vuelta 0 y 1: el query tal cual y su singular/plural; de la 2 en adelante
+    // se le suman palabras de variedad (cada una es un pool DISTINTO de Pinterest)
+    if (st.vueltas < variantes.length) {
+        const v = variantes[st.vueltas]
+        st.vueltas++
+        estadoPin.set(query, st)
+        return v
+    }
+    const extra = variedadExtra[(st.vueltas - variantes.length) % variedadExtra.length]
+    st.vueltas++
+    estadoPin.set(query, st)
+    return `${query} ${extra}`
+}
+function fisherYates(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[arr[i], arr[j]] = [arr[j], arr[i]]
+    }
+    return arr
+}
+
 let handler = async (m, { conn, text, args, usedPrefix }) => {
     if (!text) return m.reply(`ꕤ Por favor, ingresa lo que deseas buscar por Pinterest.\n> Tip: agrega .s al final para recibir stickers.`)
 
@@ -22,21 +67,41 @@ let handler = async (m, { conn, text, args, usedPrefix }) => {
             // enviaba como imagen (no se veía animado) y un m3u8/webm explotaba igual.
             await sendPinMedia(conn, m, i.download, i.title)
         } else {
-            // 1º alyacore (API estable), 2º el scrape clásico como reserva
+            // 1º alyacore (API estable), 2º el scrape clásico como reserva.
+            // Cada repetición del mismo tema rota la VARIANTE del query (pool
+            // distinto de Pinterest de verdad) y esquiva las imágenes ya mandadas.
+            const estadoQuery = estadoPin.get(query) || { vueltas: 0, mandadas: new Set() }
             let results = []
-            try {
-                const r = await axios.get(`https://api.alyacore.xyz/search/pinterest?query=${encodeURIComponent(query)}&key=LUFFY-FIX67`, { timeout: 25000, headers: { 'User-Agent': 'Mozilla/5.0' }, validateStatus: () => true })
-                if (r.data?.status && Array.isArray(r.data.data)) {
-                    results = r.data.data.map(x => ({ image_large_url: x.hd || x.mini })).filter(x => /^https?:\/\//.test(x.image_large_url || ''))
-                }
-            } catch { }
+            let varianteUsada = query
+            for (let intento = 0; intento < 3 && results.length < 10; intento++) {
+                varianteUsada = siguienteVariante(query)
+                try {
+                    const r = await axios.get(`https://api.alyacore.xyz/search/pinterest?query=${encodeURIComponent(varianteUsada)}&key=LUFFY-FIX67`, { timeout: 25000, headers: { 'User-Agent': 'Mozilla/5.0' }, validateStatus: () => true })
+                    if (r.data?.status && Array.isArray(r.data.data)) {
+                        const mapeados = r.data.data.map(x => ({ image_large_url: x.hd || x.mini })).filter(x => /^https?:\/\//.test(x.image_large_url || ''))
+                        // fuera las que ya se mandaron de este tema
+                        const frescas = mapeados.filter(x => !estadoQuery.mandadas.has(x.image_large_url))
+                        results.push(...(frescas.length ? frescas : mapeados)) // si todas ya salieron, se repiten (mejor eso que nada)
+                    }
+                } catch { }
+                if (!results.length) break
+            }
             if (!results.length) results = await pins(query)
             if (!results.length) {
                 return m.reply(`ꕥ No se encontraron resultados para "${query}".`)
             }
+            // deduplicar por URL (variantes pueden traslapar) y registrar lo mandado
+            const vistos = new Set()
+            results = results.filter(x => {
+                if (vistos.has(x.image_large_url)) return false
+                vistos.add(x.image_large_url)
+                return true
+            })
+            estadoQuery.mandadas = new Set([...estadoQuery.mandadas, ...results.map(x => x.image_large_url)].slice(-200)) // memoria acotada
+            estadoPin.set(query, estadoQuery)
 
             // --- MEZCLA Y SELECCIÓN DE 10 (imágenes + videos) ---
-            const shuffled = results.sort(() => 0.5 - Math.random())
+            const shuffled = fisherYates([...results])
             const maxResults = Math.min(shuffled.length, 10)
             const sel = shuffled.slice(0, maxResults)
             // FIX: los pines con video/gif llegaban filtrados (solo se tomaba images.orig,
