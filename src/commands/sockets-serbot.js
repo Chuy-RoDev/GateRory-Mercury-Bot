@@ -71,6 +71,17 @@ async function resolverNumeroReal(conn, chat, sender) {
 // teléfono real: 8 a 15 dígitos (E.164 sin el +)
 const esTelefonoValido = (n) => /^[0-9]{8,15}$/.test(n || '')
 
+// ── FIX (bug REAL de Baileys 7.1.0, corregido oficialmente en dic 2026 — PR
+// WhiskeySockets/Baileys#3129): al pedir el código de 8 dígitos, Baileys manda
+// companion_platform_display = "Chrome (Ubuntu)" (browser tal cual) y WhatsApp
+// ahora responde BAD-REQUEST a ese pareo: el código sale, se ve bonito… y el
+// teléfono dice "no se pudo vincular" al meterlo. El fix oficial: en el IQ del
+// pareo solo se aceptan Chrome/Edge/Firefox/IE/Opera/Safari como navegador y
+// 'Mac OS'/'Windows'/'Ubuntu' como SO. Bajamos el socket del sub-bot con
+// browser ['Mac OS', 'Chrome'] — el mismo que el fix oficial usa de respaldo
+// y que su autor confirmó que SÍ vincula. El nombre del dispositivo vinculado
+// se mantiene por fuera (sock.user.name lo reporta WhatsApp, no el browser).
+
 // FIX (bug del owner del /code): cuando requestPairingCode fallaba (red del server,
 // WhatsApp rechazando el websocket — el clásico "conexión rechazada"), el catch solo
 // logueaba a consola y reseteaba flags: el usuario se quedaba ESPERANDO un código que
@@ -181,7 +192,14 @@ export async function roryJadiBot(options) {
     // FIX (bug del owner): una sesión vieja YA REGISTRADA no recibe qr ni puede
     // generar código nuevo — el /code se quedaba callado o pareaba mal. En modo
     // código se limpia y se arranca de cero.
-    if (mcode && state.creds?.registered) {
+    // PERO solo cuando la llamada viene del COMANDO (fromCommand): tras un
+    // pareo EXITOSO WhatsApp pide reiniciar (cierre 515) y esta misma función
+    // se re-invoca con command:'code' por la reconexión — borrar ahí la sesión
+    // mataba el vínculo RECÍEN hecho y el teléfono quedaba desvinculado en
+    // segundos (el usuario lo veía como "no se pudo vincular" y volvía a
+    // empezar: bucle infinito de códigos). Una sesión registrada que llega
+    // por reconexión se conecta normal, sin tocar nada.
+    if (mcode && fromCommand && !options.__reconexion && state.creds?.registered) {
         try { fs.rmSync(sessionPath, { recursive: true, force: true }) } catch { }
         ;({ state, saveCreds } = await useMultiFileAuthState(sessionPath))
         console.log(chalk.yellow(`[ SUB-BOT ] Sesión vieja registrada de +${userId} limpiada para pareo nuevo.`))
@@ -202,7 +220,10 @@ export async function roryJadiBot(options) {
             creds: state.creds,
             keys: makeCacheableSignalKeyStore(state.keys, pino({ level: 'silent' }))
         },
-        browser: ['Ubuntu', 'Chrome', '120.0.0.0'],
+        // FIX ("no deja vincular"): 'Ubuntu Chrome' caía en el bad-request del
+        // companion_platform_display (ver nota de arriba). 'Mac OS' + 'Chrome'
+        // es la combinación canónica que WhatsApp sí acepta para el pareo.
+        browser: ['Mac OS', 'Chrome', '131.0.0.0'],
         version,
         markOnlineOnConnect: false,
         syncFullHistory: false,
@@ -224,7 +245,7 @@ export async function roryJadiBot(options) {
     async function connectionUpdate(update) {
         const { connection, lastDisconnect, qr } = update
 
-        if (qr && fromCommand && !global.isSent[userId]) {
+        if (qr && fromCommand && !global.isSent[userId] && !options.__reconexion) {
             if (mcode) {
                 if (!esTelefonoValido(userId)) {
                     global.isSent[userId] = true
@@ -270,8 +291,10 @@ export async function roryJadiBot(options) {
 
             if (fromCommand && m && m.chat) {
                 const botname = global.botname || 'Rory Mercury'
+                // El 515 tras vincular por código es NORMAL (WhatsApp pide reinicio);
+                // avisarlo evita el pánico de "se desvinculó a los segundos".
                 await conn.sendMessage(m.chat, {
-                    text: `❀ ¡Sub-Bot registrado con éxito!\n\n*Usuario:* @${userId}\n*Bot:* ${botname}\n\n> Usa el comando *${usedPrefix}infobot* para ver los detalles.`,
+                    text: `❀ ¡Sub-Bot registrado con éxito!\n\n*Usuario:* @${userId}\n*Bot:* ${botname}\n\n> Usa el comando *${usedPrefix}infobot* para ver los detalles.\n> Si WhatsApp pide *reiniciar la app* en tu teléfono, es normal — el vínculo ya quedó hecho.`,
                     mentions: [m.sender]
                 }, { quoted: m })
             }
@@ -294,7 +317,10 @@ export async function roryJadiBot(options) {
             // FIX (conexión rechazada): si el socket cerró SIN abrirse nunca y el usuario
             // está en modo /code esperando su código, se le avisa una vez (no en cada
             // reconexión) — antes esperaba indefinidamente sin saber que la conexión falló.
-            if (!isLoggedOut && mcode && fromCommand && m?.chat && !sock.isInit) {
+            // OJO: el 515 con sesión ya REGISTRADA es el "reinicia la app" de WhatsApp
+            // tras un pareo exitoso — eso NO es un fallo, no se avisa.
+            const pareoExitoso = mcode && state.creds?.registered
+            if (!isLoggedOut && mcode && fromCommand && m?.chat && !sock.isInit && !pareoExitoso) {
                 await avisoCierrePareo(userId, { m, conn, usedPrefix, statusCode })
             }
 
@@ -313,9 +339,14 @@ export async function roryJadiBot(options) {
                     return
                 }
                 console.log(chalk.yellow(`[ SUB-BOT ] Reconectando +${userId} en 10s... (Intento ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})`))
+                // FIX (bucle "no se pudo vincular"): marcar la re-entrada como
+                // reconexión — sin esto, el 515 tras el pareo EXITOSO re-entraba
+                // con command:'code' + fromCommand y BORRABA la sesión recién
+                // vinculada. Ahora la reconexión nunca limpia una sesión registrada.
+                const opcionesReconexion = { ...options, __reconexion: true }
                 // FIX: sin .catch, un rechazo aquí era una unhandledRejection y la cadena
                 // de reconexión moría definitivamente aunque quedaran intentos.
-                setTimeout(() => roryJadiBot(options).catch(e => console.error(chalk.red('[ SUB-BOT ERROR ] Reconexión:'), e.message)), 10000)
+                setTimeout(() => roryJadiBot(opcionesReconexion).catch(e => console.error(chalk.red('[ SUB-BOT ERROR ] Reconexión:'), e.message)), 10000)
             }
         }
     }
