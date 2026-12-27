@@ -71,6 +71,8 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Ver el menú de comandos.
 > *${_p}creditos • ${_p}credits*
 > ⚘ Ver los créditos y agradecimientos del bot.
+> *${_p}owner • ${_p}creador • ${_p}creator*
+> ⚘ Ver el contacto del creador del bot.
 > *${_p}p • ${_p}ping*
 > ⚘ Ver la velocidad de respuesta del bot.
 > *${_p}status*
@@ -79,6 +81,8 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Sugerir nuevas funciones al desarrollador.
 > *${_p}report*
 > ⚘ Reportar fallas o problemas del bot.
+> *${_p}invite* + [enlace]
+> ⚘ Invitar al bot a un grupo con un enlace de invitación.
 > *${_p}ds • ${_p}fixmsg*
 > ⚘ Eliminar archivos de sesión innecesarios.`,
 
@@ -88,37 +92,49 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
       utilidades: `
 \`˚.⋆ֹ  ꒰ U T I L I D A D E S ꒱ ㆍ₊⊹\`
 > Comandos de 𝗨𝘁𝗶𝗹𝗶𝗱𝗮𝗱𝗲𝘀.
-> *${_p}calcular • ${_p}cal*
+> *${_p}calcular • ${_p}cal • ${_p}calc • ${_p}calculadora*
 > ⚘ Calcular tipos de ecuaciones.
 > *${_p}chatgpt • ${_p}ia • ${_p}gemini • ${_p}rory* + [consulta]
 > ⚘ Hacer una consulta a la inteligencia artificial.
 > *${_p}factos • ${_p}facto*
 > ⚘ Tirar verdades absolutas.
-> *${_p}fetch* + [URL]
+> *${_p}fakewspp • ${_p}fakeiphone • ${_p}fakewhatsapp • ${_p}iphonefake*
+> ⚘ Generar capturas de pantalla falsas de WhatsApp o iPhone.
+> *${_p}fetch • ${_p}get* + [URL]
 > ⚘ Obtener información de una URL.
+> *${_p}gitclone* + [link de repo]
+> ⚘ Descargar un repositorio de GitHub en ZIP.
 > *${_p}getnum*
 > ⚘ Obtener el número de un usuario.
-> *${_p}google • ${_p}websearch* + [busqueda]
+> *${_p}google • ${_p}gweb • ${_p}websearch* + [busqueda]
 > ⚘ Buscar cualquier cosa en Google.
-> *${_p}letra* + [canción]
+> *${_p}ip* + [direccion IP]
+> ⚘ Buscar información de una dirección IP.
+> *${_p}letra • ${_p}style* + [canción]
 > ⚘ Buscar la letra de una canción.
-> *${_p}onlycc*
+> *${_p}lid • ${_p}mylid*
+> ⚘ Ver tu LID de WhatsApp (el ID interno de tu cuenta).
+> *${_p}npm • ${_p}npmdl • ${_p}npmjs* + [paquete]
+> ⚘ Descargar un paquete de npm.
+> *${_p}onlycc • ${_p}cc • ${_p}control*
 > ⚘ Comando restrictivo de control.
-> *${_p}react* + {citar mensaje}
+> *${_p}react • ${_p}reacciones • ${_p}r* + {citar mensaje}
 > ⚘ Reaccionar a un mensaje con un emoji.
-> *${_p}read • ${_p}readviewonce*
+> *${_p}read • ${_p}readviewonce • ${_p}readvo*
 > ⚘ Ver imágenes y videos viewonce.
-> *${_p}speedtest*
+> *${_p}speedtest • ${_p}stest*
 > ⚘ Ver la velocidad de conexión del servidor.
 > *${_p}ssweb • ${_p}ss* + [URL]
 > ⚘ Tomar una captura de pantalla de una página web.
-> *${_p}sticker • ${_p}s*
+> *${_p}sticker • ${_p}s • ${_p}stiker*
 > ⚘ Convertir una imagen/video a sticker (los videos con audio salen con sonido).
 > *${_p}smax • ${_p}shd • ${_p}sfull • ${_p}saudio* + [video]
 > ⚘ Stickers de video con audio: /smax calidad al tope (10s), /shd máxima calidad, /sfull 30s completos.
-> *${_p}toimg • ${_p}img*
+> *${_p}tenor • ${_p}tenorsearch* + [busqueda]
+> ⚘ Buscar GIFs en Tenor.
+> *${_p}toimg • ${_p}img • ${_p}jpg*
 > ⚘ Convertir un sticker a imagen.
-> *${_p}tourl • ${_p}catbox*
+> *${_p}tourl • ${_p}catbox • ${_p}telegraph*
 > ⚘ Convertir imagen/video en URL.
 > *${_p}translate • ${_p}traducir • ${_p}trad* + [idioma] [texto]
 > ⚘ Traducir palabras en otros idiomas.`,
@@ -129,25 +145,25 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
       diversion: `
 \`˚.⋆ֹ  ꒰ D I V E R S I Ó N ꒱ ㆍ₊⊹\`
 > Comandos para pasar el rato.
-> *${_p}8ball* + [pregunta]
+> *${_p}8ball • ${_p}pregunta* + [pregunta]
 > ⚘ Pregunta a la bola mágica del destino.
 > *${_p}adivinar • ${_p}guess* + <@usuario> [monto]
 > ⚘ Duelo de adivinanzas contra otro usuario con apuesta.
 > *${_p}compatibilidad • ${_p}ship • ${_p}shipear* + <@mencion>
 > ⚘ Medir compatibilidad entre dos personas.
-> *${_p}emo* + <@mencion>
+> *${_p}emo • ${_p}emometro • ${_p}darkmetro* + <@mencion>
 > ⚘ Medir el porcentaje emo de alguien.
-> *${_p}gay* + <@mencion>
+> *${_p}gay • ${_p}gei • ${_p}jotometro • ${_p}joto* + <@mencion>
 > ⚘ Medidor de porcentaje gay.
-> *${_p}hetero* + <@mencion>
+> *${_p}hetero • ${_p}heterometro • ${_p}straight* + <@mencion>
 > ⚘ Medir el porcentaje heterosexual de alguien.
-> *${_p}impostor* + <@mencion>
+> *${_p}impostor • ${_p}traidor* + <@mencion>
 > ⚘ Descubrir quién es el impostor del grupo.
-> *${_p}ppccpp*
+> *${_p}ppccpp • ${_p}ppcp • ${_p}sugerirlink*
 > ⚘ Genera imágenes compartidas para parejas/amigos.
-> *${_p}puta* + <@mencion>
+> *${_p}puta • ${_p}putometro • ${_p}puto* + <@mencion>
 > ⚘ Medir el nivel de puta de alguien.
-> *${_p}top10*
+> *${_p}top10 • ${_p}top*
 > ⚘ Ver el top 10 aleatorio de usuarios del grupo.`,
 
       // ──────────────────────────────────────
@@ -172,11 +188,11 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Buscar y descargar APKs modificados.
 > *${_p}pinterest • ${_p}pin* + [busqueda] / [Link]
 > ⚘ Buscar y descargar imágenes de Pinterest.
-> *${_p}play • ${_p}play2 • ${_p}ytmp3 • ${_p}ytmp4* + [canción] / [Link]
+> *${_p}play • ${_p}play2 • ${_p}ytmp3 • ${_p}ytmp4 • ${_p}mp3 • ${_p}mp4* + [canción] / [Link]
 > ⚘ Descargar una canción o vídeo de YouTube.
 > *${_p}spotify • ${_p}splay* + [canción] / [Link]
 > ⚘ Descargar música de Spotify.
-> *${_p}tiktok • ${_p}tt • ${_p}tiktoks* + [Link] / [busqueda]
+> *${_p}tiktok • ${_p}tt • ${_p}tiktoks • ${_p}tts* + [Link] / [busqueda]
 > ⚘ Descargar un video de TikTok.
 > *${_p}twitter • ${_p}x • ${_p}xdl* + [Link]
 > ⚘ Descargar un video de Twitter/X.
@@ -203,7 +219,7 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Eliminar un personaje reclamado.
 > *${_p}delfav • ${_p}deletefav* + [nombre]
 > ⚘ Quitar tu personaje favorito.
-> *${_p}favoritetop • ${_p}favtop • ${_p}wfav*
+> *${_p}favoritetop • ${_p}favtop • ${_p}wfav • ${_p}favboard*
 > ⚘ Ver el top de personajes favoritos.
 > *${_p}gachainfo • ${_p}ginfo • ${_p}infogacha*
 > ⚘ Ver tu información de gacha.
@@ -215,7 +231,7 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Ver tus personajes reclamados.
 > *${_p}haremshop • ${_p}tiendawaifus • ${_p}wshop* + <Pagina>
 > ⚘ Ver los personajes en venta.
-> *${_p}protegerwaifu • ${_p}pw* + [nombre]
+> *${_p}protegerwaifu • ${_p}proteger • ${_p}pw* + [nombre]
 > ⚘ Proteger un personaje de robos por tiempo limitado.
 > *${_p}removesale • ${_p}removerventa* + [precio] [nombre]
 > ⚘ Eliminar un personaje en venta.
@@ -246,11 +262,11 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
       bots: `
 \`˚.⋆ֹ  ꒰ B O T S ꒱ ㆍ₊⊹\`
 > Comandos para registrar y gestionar Bots.
-> *${_p}bots • ${_p}botlist*
+> *${_p}bots • ${_p}botlist • ${_p}sockets • ${_p}socket*
 > ⚘ Ver el número de bots activos.
 > *${_p}botresetall • ${_p}resetbot*
 > ⚘ Restablecer configuración del bot en el grupo.
-> *${_p}infobot*
+> *${_p}infobot • ${_p}botinfo • ${_p}info*
 > ⚘ Ver información del socket actual.
 > *${_p}jadibot • ${_p}serbot • ${_p}subbot*
 > ⚘ Convertir el bot en un Sub-Bot con QR o código.
@@ -264,9 +280,13 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Medir tiempo de respuesta.
 > *${_p}qr • ${_p}code*
 > ⚘ Crear un Sub-Bot con un código QR/Code.
-> *${_p}setbotname* + [nombre]
+> *${_p}reload*
+> ⚘ Recargar los comandos del bot (Solo Creador).
+> *${_p}self • ${_p}public*
+> ⚘ Cambiar entre modo privado y público (Solo Creador).
+> *${_p}setbotname • ${_p}botnombre* + [nombre]
 > ⚘ Cambiar el nombre del bot en el menú (por grupo).
-> *${_p}setbotpfp • ${_p}botpfp*
+> *${_p}setbotpfp • ${_p}botpfp • ${_p}setbotfoto*
 > ⚘ Cambiar la foto de perfil del bot en el menú (por grupo).
 > *${_p}setcurrency • ${_p}setbotcoin • ${_p}setmoneda* + [nombre]
 > ⚘ Cambiar el nombre de la moneda (por grupo).
@@ -274,10 +294,12 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Cambiar la imagen de perfil real del bot.
 > *${_p}setprimary* + [@bot]
 > ⚘ Establecer un bot como primario del grupo.
-> *${_p}setstatus* + [estado]
+> *${_p}setstatus • ${_p}setbio* + [estado]
 > ⚘ Cambiar el estado del bot.
-> *${_p}setusername* + [nombre]
+> *${_p}setusername • ${_p}setuser* + [nombre]
 > ⚘ Cambiar el nombre de usuario del bot.
+> *${_p}sver • ${_p}vers*
+> ⚘ Ver qué versión del código corre el bot (diagnóstico de stickers).
 > *${_p}status • ${_p}estado*
 > ⚘ Ver estado del bot.`,
 
@@ -327,7 +349,7 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Ganar ${currencyLocal} prostituyéndote.
 > *${_p}steal • ${_p}robar • ${_p}rob* + [@mencion]
 > ⚘ Intentar robar ${currencyLocal} a un usuario.
-> *${_p}w • ${_p}work • ${_p}trabajar*
+> *${_p}w • ${_p}work • ${_p}trabajar • ${_p}chamba • ${_p}chambear*
 > ⚘ Ganar ${currencyLocal} trabajando.
 > *${_p}weekly • ${_p}semanal*
 > ⚘ Reclamar tu recompensa semanal.
@@ -356,22 +378,30 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Eliminar tu género.
 > *${_p}divorce*
 > ⚘ Divorciarte de tu pareja.
-> *${_p}lboard* + <Página>
+> *${_p}lboard • ${_p}lb • ${_p}topexp* + <Página>
 > ⚘ Top de usuarios con más experiencia.
-> *${_p}level • ${_p}lvl* + <@Mencion>
+> *${_p}level • ${_p}lvl • ${_p}nivel • ${_p}levelup* + <@Mencion>
 > ⚘ Ver tu nivel y experiencia actual.
+> *${_p}pfp • ${_p}getpic* + <@Mencion>
+> ⚘ Ver la foto de perfil de un usuario.
 > *${_p}profile • ${_p}perfil* + <@Mencion>
 > ⚘ Ver tu perfil.
 > *${_p}setbirth* + [fecha]
 > ⚘ Establecer tu fecha de cumpleaños.
 > *${_p}setdescription • ${_p}setdesc* + [Descripcion]
 > ⚘ Establecer tu descripción.
-> *${_p}setgenre* + Hombre / Mujer
+> *${_p}setgenre • ${_p}setgenero* + Hombre / Mujer
 > ⚘ Establecer tu género.
 > *${_p}setpfp*
 > ⚘ Cambiar tu foto de perfil del bot.
-> *${_p}top10*
-> ⚘ Ver el top 10 de usuarios del grupo.`,
+> *${_p}setprofile* + [cumpleaños/genero/descripcion] [valor]
+> ⚘ Configurar tu perfil en un solo comando.
+> *${_p}setmeta • ${_p}delmeta* + [pack/autor]
+> ⚘ Configurar el pack y autor de los stickers (por grupo).
+> *${_p}top10 • ${_p}top*
+> ⚘ Ver el top 10 de usuarios del grupo.
+> *${_p}vip • ${_p}premium • ${_p}prem*
+> ⚘ Comprar premium con tus ${currencyLocal}.`,
 
       // ──────────────────────────────────────
       //  GRUPOS
@@ -381,7 +411,7 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > Comandos para Administradores de grupos.
 > *${_p}add • ${_p}añadir • ${_p}agregar* + {número}
 > ⚘ Agregar un número al grupo.
-> *${_p}addwarn • ${_p}warn* + <@usuario>
+> *${_p}addwarn • ${_p}warn • ${_p}advertencia* + <@usuario> [motivo]
 > ⚘ Advertir a un usuario.
 > *${_p}listadv*
 > ⚘ Ver lista de usuarios advertidos.
@@ -399,21 +429,23 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Descender a un usuario de administrador.
 > *${_p}detect • ${_p}alertas* + [enable/disable]
 > ⚘ Activar/desactivar alertas de promote/demote.
-> *${_p}economy* + [enable/disable]
+> *${_p}economy • ${_p}economia • ${_p}rpg* + [enable/disable]
 > ⚘ Activar/desactivar los comandos de economía.
 > *${_p}gacha* + [enable/disable]
 > ⚘ Activar/desactivar los comandos de Gacha.
 > *${_p}gp • ${_p}infogrupo*
 > ⚘ Ver la información del grupo.
-> *${_p}kick • ${_p}echar • ${_p}sacar* + <@usuario>
+> *${_p}kick • ${_p}echar • ${_p}sacar • ${_p}ban* + <@usuario>
 > ⚘ Expulsar a un usuario del grupo.
-> *${_p}kicknum • ${_p}listnum* + [prefijo]
+> *${_p}kicknum • ${_p}listnum • ${_p}listanum* + [prefijo]
 > ⚘ Eliminar usuarios con prefijo de país.
+> *${_p}modoadmin* + [enable/disable]
+> ⚘ Activar/desactivar el modo admin del grupo.
 > *${_p}mute* + <@usuario>
 > ⚘ Silenciar a un usuario en el chat.
-> *${_p}unmute • ${_p}desmute* + <@usuario>
+> *${_p}unmute • ${_p}desmute • ${_p}desmutear* + <@usuario>
 > ⚘ Quitar el silencio a un usuario.
-> *${_p}nsfw* + [enable/disable]
+> *${_p}nsfw • ${_p}modohorny* + [enable/disable]
 > ⚘ Activar/desactivar los comandos NSFW.
 > *${_p}onlyadmin* + [enable/disable]
 > ⚘ Solo admins pueden usar comandos.
@@ -421,7 +453,9 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Abrir el grupo para todos.
 > *${_p}promote • ${_p}promover* + <@usuario>
 > ⚘ Ascender a un usuario a administrador.
-> *${_p}ranking • ${_p}topmensajes*
+> *${_p}publicar • ${_p}publicargrupo • ${_p}publicargp*
+> ⚘ Publicar el grupo en el listado de gruposwats.com.
+> *${_p}ranking • ${_p}topmensajes • ${_p}topcount • ${_p}topmessages*
 > ⚘ Ver los usuarios más activos del grupo.
 > *${_p}restablecer • ${_p}revoke*
 > ⚘ Restablecer el enlace del grupo.
@@ -429,9 +463,9 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Establecer mensaje de despedida personalizado.
 > *${_p}setprefix • ${_p}prefix* + [prefijo]
 > ⚘ Cambiar el prefijo del bot en el grupo.
-> *${_p}setwelcome* + [texto]
+> *${_p}setwelcome • ${_p}setgp* + [texto]
 > ⚘ Establecer mensaje de bienvenida personalizado.
-> *${_p}tag • ${_p}hidetag* + [mensaje]
+> *${_p}tag • ${_p}hidetag • ${_p}notify • ${_p}notificar* + [mensaje]
 > ⚘ Mencionar a todos los usuarios del grupo.
 > *${_p}tagall • ${_p}todos • ${_p}invocar*
 > ⚘ Mencionar a todos con lista numerada.
@@ -448,45 +482,45 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
       nsfw: `
 \`˚.⋆ֹ  ꒰ N S F W ꒱ ㆍ₊⊹\`
 > Comandos de contenido para adultos.
-> *${_p}rule34 • ${_p}r34* + [Tags]
+> *${_p}rule34 • ${_p}r34 • ${_p}rule* + [Tags]
 > ⚘ Buscar imágenes en Rule34.
-> *${_p}r34vid • ${_p}rule34vid* + [Tags]
+> *${_p}r34vid • ${_p}rule34vid • ${_p}rulevid* + [Tags]
 > ⚘ Buscar videos en Rule34.
-> *${_p}xvideos • ${_p}xvideosdl* + [Link]
-> ⚘ Descargar un video de Xvideos.
-> *${_p}anal* + <mencion>
+> *${_p}xvideos • ${_p}xvideosdl • ${_p}xvid • ${_p}xvsearch* + [Link] / [busqueda]
+> ⚘ Buscar y descargar un video de Xvideos.
+> *${_p}anal • ${_p}culiar* + <mencion>
 > ⚘ Hacer un anal.
 > *${_p}blowjob • ${_p}mamada • ${_p}bj* + <mencion>
 > ⚘ Dar una mamada.
-> *${_p}boobjob* + <mencion>
+> *${_p}boobjob • ${_p}rusa* + <mencion>
 > ⚘ Hacer una rusa.
 > *${_p}cum • ${_p}leche* + <mencion>
 > ⚘ Venirse en alguien.
 > *${_p}ero*
 > ⚘ Imagen ero aleatoria.
-> *${_p}fap* + <mencion>
+> *${_p}fap • ${_p}follar* + <mencion>
 > ⚘ Hacerse una paja.
-> *${_p}footjob* + <mencion>
+> *${_p}footjob • ${_p}pies* + <mencion>
 > ⚘ Hacer una paja con los pies.
-> *${_p}fuck • ${_p}coger • ${_p}fuck2* + <mencion>
+> *${_p}fuck • ${_p}coger • ${_p}fuck2 • ${_p}sexo • ${_p}sex* + <mencion>
 > ⚘ Follarte a alguien.
-> *${_p}grabboobs* + <mencion>
+> *${_p}grabboobs • ${_p}agarrartetas* + <mencion>
 > ⚘ Agarrar tetas.
-> *${_p}grop* + <mencion>
+> *${_p}grop • ${_p}manosear* + <mencion>
 > ⚘ Manosear a alguien.
-> *${_p}lickpussy* + <mencion>
+> *${_p}lickpussy • ${_p}coño* + <mencion>
 > ⚘ Lamer un coño.
-> *${_p}nekonsfw*
+> *${_p}nekonsfw • ${_p}nsfwneko*
 > ⚘ Neko +18 aleatoria.
 > *${_p}sixnine • ${_p}69* + <mencion>
 > ⚘ Hacer un 69 con alguien.
 > *${_p}spank • ${_p}nalgada* + <mencion>
 > ⚘ Dar una nalgada.
-> *${_p}suckboobs* + <mencion>
+> *${_p}suckboobs • ${_p}chupartetas* + <mencion>
 > ⚘ Chupar tetas.
 > *${_p}violar • ${_p}perra* + <mencion>
 > ⚘ Violar a alguien.
-> *${_p}waifunsfw*
+> *${_p}waifunsfw • ${_p}nsfwwaifu*
 > ⚘ Waifu +18 aleatoria.
 > *${_p}yuri • ${_p}tijeras • ${_p}lesbianas* + <mencion>
 > ⚘ Hacer tijeras.`,
@@ -497,56 +531,150 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
       anime: `
 \`˚.⋆ֹ  ꒰ A N I M E ꒱ ㆍ₊⊹\`
 > Comandos de reacciones e imágenes de anime.
-> *${_p}bite* + <mencion>
+> *${_p}angry* + <mencion>
+> ⚘ Estar enojado.
+> *${_p}autorw*
+> ⚘ Activar/desactivar las nekos automáticas (solo bot principal).
+> *${_p}bath*
+> ⚘ Bañarse.
+> *${_p}bite • ${_p}morder* + <mencion>
 > ⚘ Morder a alguien.
+> *${_p}blowkiss*
+> ⚘ Mandar un beso al aire.
 > *${_p}blush* + <mencion>
 > ⚘ Sonrojarte.
 > *${_p}bonk* + <mencion>
 > ⚘ Dar un bonk en la cabeza.
+> *${_p}bored • ${_p}aburrido*
+> ⚘ Estar aburrido.
 > *${_p}bully* + <mencion>
 > ⚘ Molestar a alguien.
+> *${_p}call*
+> ⚘ Hacer una llamada.
+> *${_p}clap*
+> ⚘ Aplaudir.
+> *${_p}coffee • ${_p}cafe*
+> ⚘ Tomar café.
+> *${_p}cold*
+> ⚘ Tener frío.
+> *${_p}comfort* + <mencion>
+> ⚘ Consolar a alguien.
 > *${_p}cringe* + <mencion>
 > ⚘ Sentir vergüenza ajena.
 > *${_p}cry* + <mencion>
 > ⚘ Llorar por algo o alguien.
 > *${_p}cuddle* + <mencion>
 > ⚘ Acurrucarse.
+> *${_p}curious*
+> ⚘ Ser curioso.
 > *${_p}dance* + <mencion>
 > ⚘ Sacar los pasitos prohibidos.
+> *${_p}dramatic • ${_p}drama*
+> ⚘ Ser dramático.
+> *${_p}draw*
+> ⚘ Dibujar.
+> *${_p}drunk*
+> ⚘ Estar borracho.
+> *${_p}eat • ${_p}comer*
+> ⚘ Comer algo.
+> *${_p}feliz*
+> ⚘ Estar feliz.
+> *${_p}gaming*
+> ⚘ Jugar videojuegos.
 > *${_p}handhold* + <mencion>
 > ⚘ Tomarse de la mano.
 > *${_p}happy* + <mencion>
 > ⚘ Saltar de felicidad.
+> *${_p}heat*
+> ⚘ Tener calor.
 > *${_p}highfive* + <mencion>
 > ⚘ Chocar los cinco.
 > *${_p}hug* + <mencion>
 > ⚘ Dar un abrazo.
+> *${_p}impregnate • ${_p}preg* + <mencion>
+> ⚘ Embarazar a alguien.
 > *${_p}infoanime* + [anime]
 > ⚘ Buscar información de un anime o manga.
-> *${_p}kiss* + <mencion>
+> *${_p}jump*
+> ⚘ Saltar.
+> *${_p}kill* + <mencion>
+> ⚘ Matar a alguien (de mentis).
+> *${_p}kiss • ${_p}beso • ${_p}muak* + <mencion>
 > ⚘ Dar un beso.
+> *${_p}kisscheek* + <mencion>
+> ⚘ Dar un beso en la mejilla.
+> *${_p}laugh*
+> ⚘ Reírse a carcajadas.
+> *${_p}lick* + <mencion>
+> ⚘ Lamer a alguien.
+> *${_p}love • ${_p}amor*
+> ⚘ Enamorarse.
 > *${_p}megumin*
 > ⚘ Imagen de Megumin.
 > *${_p}neko*
 > ⚘ Imagen de una neko.
 > *${_p}nom* + <mencion>
 > ⚘ Dar mordiscos de cariño.
+> *${_p}nope*
+> ⚘ Decir que no.
 > *${_p}pat* + <mencion>
 > ⚘ Acariciar a alguien.
+> *${_p}peek*
+> ⚘ Espiar a alguien.
 > *${_p}poke* + <mencion>
 > ⚘ Picar a alguien.
+> *${_p}pout*
+> ⚘ Hacer pucheros.
+> *${_p}punch* + <mencion>
+> ⚘ Dar un puñetazo.
+> *${_p}push* + <mencion>
+> ⚘ Empujar a alguien.
+> *${_p}run • ${_p}correr*
+> ⚘ Correr.
+> *${_p}sad • ${_p}triste*
+> ⚘ Estar triste.
+> *${_p}scared*
+> ⚘ Estar asustado.
+> *${_p}scream*
+> ⚘ Gritar.
+> *${_p}seduce* + <mencion>
+> ⚘ Seducir a alguien.
 > *${_p}shinobu*
 > ⚘ Imagen de Shinobu.
-> *${_p}slap* + <mencion>
+> *${_p}shy • ${_p}timido*
+> ⚘ Ser tímido.
+> *${_p}sing*
+> ⚘ Cantar.
+> *${_p}sleep*
+> ⚘ Dormir.
+> *${_p}slap • ${_p}bofetada* + <mencion>
 > ⚘ Dar una bofetada.
 > *${_p}smile* + <mencion>
 > ⚘ Sonreír con ternura.
+> *${_p}smoke • ${_p}fumar*
+> ⚘ Fumar.
 > *${_p}smug* + <mencion>
 > ⚘ Presumir con estilo.
+> *${_p}snuggle* + <mencion>
+> ⚘ Acurrucarse con cariño.
+> *${_p}spit • ${_p}escupir* + <mencion>
+> ⚘ Escupir a alguien.
+> *${_p}stare*
+> ⚘ Mirar fijamente.
+> *${_p}step • ${_p}pisar* + <mencion>
+> ⚘ Pisar a alguien.
+> *${_p}tickle* + <mencion>
+> ⚘ Hacer cosquillas.
+> *${_p}think • ${_p}thinkhard*
+> ⚘ Pensar.
 > *${_p}trap*
 > ⚘ Imagen de un trap.
+> *${_p}trip*
+> ⚘ Tropezar.
 > *${_p}waifu*
 > ⚘ Buscar una waifu aleatoria.
+> *${_p}walk*
+> ⚘ Caminar.
 > *${_p}wave* + <mencion>
 > ⚘ Saludar con la mano.
 > *${_p}wink* + <mencion>

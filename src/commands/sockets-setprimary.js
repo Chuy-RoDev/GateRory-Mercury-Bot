@@ -63,7 +63,33 @@ const handler = async (m, { conn, args, usedPrefix }) => {
       return conn.reply(m.chat, `ꕤ Menciona, cita o escribe el número del Bot para configurarlo como principal.\n> Ejemplo: *${usedPrefix}setprimary @bot*`, m, ctxErr)
     }
 
-    const targetDigits = getDigits(rawTarget)
+    // FIX (LID): la mención o cita del objetivo puede llegar como @lid (los grupos
+    // de WhatsApp viven en LID) y los dígitos del LID NO son los del número real —
+    // abajo chocaba contra la lista de sockets activos (PN) y el comando moría con
+    // "no corresponde a un Socket activo" SIN guardar nada. Se resuelve igual que
+    // el sender de arriba: participantes (lid→id/phoneNumber), lidMap global, caché
+    // del lidResolver y, de última, el socket activo cuyo .user.lid coincida.
+    const resolverPnObjetivo = (raw) => {
+      const digitos = getDigits(raw)
+      if (!digitos || !String(raw).includes('@lid')) return digitos
+      for (const p of participants) {
+        const lidP = getDigits(p.lid) || (String(p.id || '').includes('@lid') ? getDigits(p.id) : '')
+        if (lidP === digitos) {
+          const pn = getDigits(p.phoneNumber) ||
+            (String(p.id || '').includes('@s.whatsapp.net') ? getDigits(p.id) : '') ||
+            getDigits(global.lidMap[p.lid || raw])
+          if (pn) return pn
+        }
+      }
+      const pnMap = getDigits(global.lidMap[raw])
+      if (pnMap) return pnMap
+      const cache = global.lidResolver?.getUserInfo?.(digitos)?.jid
+      const pnCache = cache && !String(cache).includes('@lid') ? getDigits(cache) : ''
+      if (pnCache) return pnCache
+      return ''
+    }
+
+    const targetDigits = resolverPnObjetivo(rawTarget) || getDigits(rawTarget)
     if (!targetDigits) {
       return conn.reply(m.chat, `ꕤ No se pudo identificar el número del bot objetivo.`, m, ctxErr)
     }
@@ -73,6 +99,11 @@ const handler = async (m, { conn, args, usedPrefix }) => {
     const mainBotDigits = getDigits(mainBotRaw)
 
     const activeSubDigits = new Set()
+    // FIX (LID): el .user.lid de cada socket también es identidad válida — si el
+    // objetivo llega por LID y no se pudo resolver a PN, igual se acepta si el LID
+    // corresponde a un socket vivo; y para guardar el primaryBot SIEMPRE en PN se
+    // mapea lid→PN de ese mismo socket.
+    const lidAPn = new Map()
     if (Array.isArray(global.conns)) {
       for (const c of global.conns) {
         const isAlive = c?.sock?.ws?.socket?.readyState !== ws.CLOSED
@@ -82,22 +113,34 @@ const handler = async (m, { conn, args, usedPrefix }) => {
             const d = getDigits(raw)
             if (d) activeSubDigits.add(d)
           }
+          const lidD = getDigits(c?.sock?.user?.lid)
+          if (lidD) {
+            const pn = getDigits(c?.jid) || getDigits(c?.subId) || getDigits(c?.sock?.user?.id)
+            if (pn) lidAPn.set(lidD, pn)
+          }
         }
       }
     }
+    const mainLidDigits = getDigits(global.conn?.user?.lid)
+    if (mainLidDigits && mainBotDigits) lidAPn.set(mainLidDigits, mainBotDigits)
 
     const allActiveDigits = Array.from(new Set([mainBotDigits, ...activeSubDigits]))
 
-    // 4. Validación de Socket activo
-    if (!allActiveDigits.includes(targetDigits)) {
-      return conn.reply(m.chat, `ꕤ El número @${targetDigits} no corresponde a un Socket activo en este momento.`, m, { mentions: [`${targetDigits}@s.whatsapp.net`] })
+    // 4. Validación de Socket activo — contra PN y LID del socket
+    const esLidSinResolver = String(rawTarget).includes('@lid') && !lidAPn.get(targetDigits) && !allActiveDigits.includes(targetDigits)
+    if (!allActiveDigits.includes(targetDigits) && !lidAPn.has(targetDigits)) {
+      return conn.reply(m.chat, esLidSinResolver
+        ? `ꕤ El @${targetDigits} es un LID y no pude resolverlo a ningún Socket activo. Escribe el número directo.\n> Ejemplo: *${usedPrefix}setprimary 5215512345678*`
+        : `ꕤ El número @${targetDigits} no corresponde a un Socket activo en este momento.`, m, { mentions: [`${targetDigits}@s.whatsapp.net`] })
     }
 
-    const targetFullJid = `${targetDigits}@s.whatsapp.net`
+    // El primaryBot se guarda SIEMPRE en PN: si el match fue por LID, se usa el PN de ese socket
+    const digitsParaGuardar = lidAPn.get(targetDigits) || targetDigits
+    const targetFullJid = `${digitsParaGuardar}@s.whatsapp.net`
     const chat = global.db.data.chats[m.chat] || (global.db.data.chats[m.chat] = {})
 
     if (chat.primaryBot === targetFullJid) {
-      return conn.reply(m.chat, `ꕤ El bot @${targetDigits} ya es el principal en este grupo.`, m, { mentions: [targetFullJid] })
+      return conn.reply(m.chat, `ꕤ El bot @${digitsParaGuardar} ya es el principal en este grupo.`, m, { mentions: [targetFullJid] })
     }
 
 chat.primaryBot = targetFullJid
@@ -107,7 +150,7 @@ chat.primaryBot = targetFullJid
 // pisaba su prefijo propio (inicial del nombre). La primacía ya la resuelve
 // chat.primaryBot dentro del handler, así que no hace falta tocar customPrefix.
 
-await conn.reply(m.chat, `ꕤ Listo. Se ha establecido a @${targetDigits} como Bot primario.\n> Todos los comandos serán respondidos por este Socket.`, m, { mentions: [targetFullJid] })
+await conn.reply(m.chat, `ꕤ Listo. Se ha establecido a @${digitsParaGuardar} como Bot primario.\n> Todos los comandos serán respondidos por este Socket.`, m, { mentions: [targetFullJid] })
   } catch (e) {
     conn.reply(m.chat, `ꕤ Error: ${e.message}`, m)
   }

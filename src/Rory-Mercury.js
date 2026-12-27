@@ -49,6 +49,19 @@ async function procesarMensaje(m, chatUpdate) {
         const base = String(str).split('@')[0].split(':')[0]
         return base.replace(/[^0-9]/g, "")
     }
+    // FIX (Baileys 7.1 + LID): sock.user NO trae .jid — trae { id, lid, name } y el
+    // id puede venir en formato PN o LID. El primaryBot que guarda /setprimary puede
+    // venir de una mención @lid o del número PN, así que cada socket se identifica
+    // con TODOS sus formatos (id/jid/lid). Sin esto el gate jamás le daba la
+    // primacía al sub aunque el /setprimary hubiera guardado bien ("seguía igual").
+    const digitosDeSocket = (u) => {
+        const set = new Set()
+        for (const v of [u?.id, u?.jid, u?.lid]) {
+            const d = parseNum(v)
+            if (d) set.add(d)
+        }
+        return set
+    }
 
     if (global.db.data == null) await global.loadDatabase()
 
@@ -93,6 +106,9 @@ async function procesarMensaje(m, chatUpdate) {
         const mainBotDigits = parseNum(global.conn?.user?.jid || global.conn?.user?.id)
         const isSubBot = Boolean(this.isSubBot || this.isJadiBot) || Boolean(mainBotDigits && currentBotDigits !== mainBotDigits)
         const isMainBot = !isSubBot
+        // Todos los formatos de ESTE socket (PN y LID) — lo usa el gate de primacía
+        // y el lookup del nombre del subbot en global.conns.
+        const misDigitos = digitosDeSocket(this.user)
 
         if (m.text && /^[#./!]?autorw/i.test(m.text.trim()) && isSubBot) return
 
@@ -102,13 +118,17 @@ async function procesarMensaje(m, chatUpdate) {
         if (primaryDigits) {
             // FIX: también revisamos c.sock?.user?.jid y c.jid — los entries de
             // global.conns son { sock, subId, jid, ... } (NO exponen .user directo).
-            const isPrimaryAlive = (primaryDigits === parseNum(global.conn?.user?.jid)) ||
+            // FIX (LID): el match ahora es contra TODOS los formatos de cada socket
+            // (user.id/lid) y también c.subId (el teléfono del sub) — el primary
+            // puede haberse guardado en PN o en LID.
+            const isPrimaryAlive = digitosDeSocket(global.conn?.user).has(primaryDigits) ||
                 (Array.isArray(global.conns) && global.conns.some(c =>
-                    parseNum(c.sock?.user?.jid) === primaryDigits ||
+                    digitosDeSocket(c.sock?.user).has(primaryDigits) ||
                     parseNum(c.user?.jid) === primaryDigits ||
-                    parseNum(c.jid) === primaryDigits))
+                    parseNum(c.jid) === primaryDigits ||
+                    parseNum(c.subId) === primaryDigits))
             if (isPrimaryAlive) {
-                isPrimary = (currentBotDigits === primaryDigits)
+                isPrimary = misDigitos.has(primaryDigits)
             } else {
                 chat.primaryBot = null
                 isPrimary = isMainBot
@@ -153,8 +173,8 @@ async function procesarMensaje(m, chatUpdate) {
                 const subData = global.conns.find(c =>
                     c === this ||
                     c.sock === this ||
-                    (c.user?.jid && parseNum(c.user.jid) === currentBotDigits) ||
-                    (c.jid && parseNum(c.jid) === currentBotDigits)
+                    (c.user?.jid && misDigitos.has(parseNum(c.user.jid))) ||
+                    (c.jid && misDigitos.has(parseNum(c.jid)))
                 )
                 if (subData) {
                     subName = subData.nombreSubbot || subData.subibName || subData.botName ||
