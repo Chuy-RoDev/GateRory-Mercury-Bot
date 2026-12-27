@@ -22,7 +22,10 @@ const variantesQuery = (q) => {
     const set = new Set([base, sinUltimaS])
     return [...set]
 }
-const variedadExtra = ['bonitos', 'graciosos', 'tiernos', 'bonitas', 'graciosas', 'tiernas', 'lindos', 'lindas', 'hermosos', 'hermosas', 'geniales', 'increíbles']
+// Palabras de variedad orientadas a ESTILO (fanart, anime, ilustración...): los
+// adjetivos genéricos (bonitos, lindos...) y 'pfp/icon' solos traían fotos de
+// personas reales. Cada una abre un pool distinto de Pinterest.
+const variedadExtra = ['fanart', 'anime', 'ilustración', 'chibi', 'dibujo', 'estilo anime', 'fan art', 'aesthetic', 'pixel art', 'digital art']
 const estadoPin = new Map() // query base -> { vueltas, mandadas: Set<url> }
 function siguienteVariante(query) {
     const st = estadoPin.get(query) || { vueltas: 0, mandadas: new Set() }

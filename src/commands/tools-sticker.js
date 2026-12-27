@@ -143,6 +143,11 @@ let handler = async (m, { conn, args, command }) => {
                         return null
                     })
                     if (conSonido && Buffer.isBuffer(conSonido.sticker) && conSonido.audio) {
+                        // aviso explícito si el sticker salió recortado (nada de recortes silenciosos)
+                        const segVideo = Number((q.msg || q).seconds) || 0
+                        if (segVideo && conSonido.audio.seconds < segVideo - 1) {
+                            await conn.reply(m.chat, `⚠️ El sticker salió de ${conSonido.audio.seconds}s de ${segVideo}s: no cupo completo en 1MB.`, m)
+                        }
                         const betaOk = await enviarStickerConAudio(conn, m.chat, conSonido.sticker, conSonido.audio, m).catch((e) => {
                             causaSonido = `envío: ${e?.message || e}`
                             console.error('Sticker con sonido (envío):', e)
