@@ -114,12 +114,12 @@ El bot tiene una capa de protección que intenta que su comportamiento se parezc
 | Protección | Cómo funciona |
 |---|---|
 | **Visto automático** | En grupos marca los mensajes como vistos, pero solo cuando llega un comando válido. |
-| **Limitador de frecuencia** | Espera mínima de 0.4 s entre comandos. Con 5 o más comandos por minuto sube a 2.5 s. Con más de 8 por minuto aplica una penalización de 10 s. Owners y usuarios premium no tienen límite. |
-| **Ralentización en saturación** | Si un grupo recibe demasiados comandos, el bot espacia sus respuestas. |
+| **Limitador de frecuencia** | Espera mínima de 0.4 s entre comandos. Con 5 o más comandos por minuto sube a 2.5 s. Con más de 8 por minuto aplica una penalización de 10 s. Owners y usuarios premium no tienen límite. (Pensado comando para removerlo) |
+| **Ralentización en saturación** | Si un grupo recibe demasiados comandos, el bot espacia sus respuestas. (Pensado comando para removerlo.) |
 | **Indicador de escritura** | Muestra que el bot está escribiendo antes de responder. |
-| **Espaciado de envíos** | Envía cada 100 ms aproximadamente. En saturación, la pausa sube a entre 350 y 900 ms. |
+| **Espaciado de envíos** | Envía cada 100 ms aproximadamente. En saturación, la pausa sube a entre 350 y 900 ms. (Pensado comando para configurar.) |
 | **Espera ante fallos de conexión** | Si hay reconexiones seguidas, aumenta el tiempo entre intentos. Ante un código fatal (401, 403, 405, 440 o 411), o tras más de 5 reconexiones fallidas, espera 10 minutos. Al volver a conectar, avisa al owner la causa del fallo. |
-| **Modo preservación** | Si la RAM o el lag crecen demasiado, reduce la velocidad de envío durante 5 minutos y avisa al owner. |
+| **Modo preservación** | Si la RAM o el lag crecen demasiado, reduce la velocidad de envío durante 5 minutos y avisa al owner. (Pensado comando para quitarlo) |
 | **Cortacircuitos** | Si un plugin falla 5 veces en un minuto, se desactiva 2 minutos y se avisa al owner. |
 | **Registro de errores** | Los errores se guardan en `src/json/plugin-errors.log`. |
 
