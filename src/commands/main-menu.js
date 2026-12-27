@@ -488,40 +488,78 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Buscar videos en Rule34.
 > *${_p}xvideos • ${_p}xvideosdl • ${_p}xvid • ${_p}xvsearch* + [Link] / [busqueda]
 > ⚘ Buscar y descargar un video de Xvideos.
+> *${_p}xnxx • ${_p}buscarxnxx* + [busqueda]
+> ⚘ Buscar en XNXX y descargar con ${_p}xnxxdl <número>.
 > *${_p}anal • ${_p}culiar* + <mencion>
 > ⚘ Hacer un anal.
 > *${_p}blowjob • ${_p}mamada • ${_p}bj* + <mencion>
 > ⚘ Dar una mamada.
 > *${_p}boobjob • ${_p}rusa* + <mencion>
 > ⚘ Hacer una rusa.
+> *${_p}bondage* + <mencion>
+> ⚘ Atar con cuerdas a alguien.
+> *${_p}bukkake* + <mencion>
+> ⚘ Hacer un bukkake.
+> *${_p}creampie* + <mencion>
+> ⚘ Rellenar a alguien por dentro.
 > *${_p}cum • ${_p}leche* + <mencion>
 > ⚘ Venirse en alguien.
+> *${_p}cummouth • ${_p}boca* + <mencion>
+> ⚘ Acabar en la boca de alguien.
+> *${_p}cumshot* + <mencion>
+> ⚘ Darle un cumshot a alguien.
+> *${_p}deepthroat* + <mencion>
+> ⚘ Hacer un deepthroat.
 > *${_p}ero*
 > ⚘ Imagen ero aleatoria.
 > *${_p}fap • ${_p}follar* + <mencion>
 > ⚘ Hacerse una paja.
+> *${_p}facesitting* + <mencion>
+> ⚘ Sentarle la cara a alguien.
+> *${_p}fingering • ${_p}dedos* + <mencion>
+> ⚘ Meterle los dedos a alguien.
 > *${_p}footjob • ${_p}pies* + <mencion>
 > ⚘ Hacer una paja con los pies.
+> *${_p}futanari* + <mencion>
+> ⚘ Cosas especiales con una futanari.
 > *${_p}fuck • ${_p}coger • ${_p}fuck2 • ${_p}sexo • ${_p}sex* + <mencion>
 > ⚘ Follarte a alguien.
 > *${_p}grabboobs • ${_p}agarrartetas* + <mencion>
 > ⚘ Agarrar tetas.
 > *${_p}grop • ${_p}manosear* + <mencion>
 > ⚘ Manosear a alguien.
+> *${_p}handjob • ${_p}pajazo* + <mencion>
+> ⚘ Darle una paja a alguien.
+> *${_p}lickass • ${_p}rimming* + <mencion>
+> ⚘ Lamerle el trasero a alguien.
+> *${_p}lickdick* + <mencion>
+> ⚘ Lamerle la pinga a alguien.
 > *${_p}lickpussy • ${_p}coño* + <mencion>
 > ⚘ Lamer un coño.
 > *${_p}nekonsfw • ${_p}nsfwneko*
 > ⚘ Neko +18 aleatoria.
+> *${_p}orgy • ${_p}orgia* + <mencion>
+> ⚘ Armar una orgía.
+> *${_p}pegging* + <mencion>
+> ⚘ Hacerle pegging a alguien.
 > *${_p}sixnine • ${_p}69* + <mencion>
 > ⚘ Hacer un 69 con alguien.
+> *${_p}squirting • ${_p}squirt* + <mencion>
+> ⚘ Hacerle squirtear a alguien.
 > *${_p}spank • ${_p}nalgada* + <mencion>
 > ⚘ Dar una nalgada.
 > *${_p}suckboobs • ${_p}chupartetas* + <mencion>
 > ⚘ Chupar tetas.
+> *${_p}thighjob • ${_p}muslos* + <mencion>
+> ⚘ Hacer una paja entre los muslos.
+> *${_p}undress • ${_p}encuerar* + <mencion>
+> ⚘ Encuerar a alguien.
 > *${_p}violar • ${_p}perra* + <mencion>
 > ⚘ Violar a alguien.
 > *${_p}waifunsfw • ${_p}nsfwwaifu*
 > ⚘ Waifu +18 aleatoria.
+> *${_p}yaoi* + <mencion>
+> ⚘ Momento yaoi con alguien.
 > *${_p}yuri • ${_p}tijeras • ${_p}lesbianas* + <mencion>
 > ⚘ Hacer tijeras.`,
 

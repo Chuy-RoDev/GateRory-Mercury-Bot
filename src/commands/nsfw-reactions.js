@@ -40,7 +40,28 @@ let handler = async (m, { conn, command, usedPrefix }) => {
         'culiar': 'anal', 'lickpussy': 'lickpussy', 'coño': 'lickpussy',
         'fap': 'fap', 'paja': 'fap', 'follar': 'follar',
         'footjob': 'footjob', 'pies': 'footjob', 'grop': 'grop',
-        'grope': 'grop', 'manosear': 'grop'
+        'grope': 'grop', 'manosear': 'grop',
+        // FIX (Megumin): 18 interacciones nuevas tomadas de Megumin-Bot-MD —
+        // sus GIFs (cdn.yuki-wabot.my.id) se verificaron con HEAD antes de
+        // fusionarse en nsfw.json (180/180 vivas en el merge).
+        'undress': 'undress', 'encuerar': 'undress',
+        'cummouth': 'cummouth', 'boca': 'cummouth',
+        'cumshot': 'cumshot',
+        'lickdick': 'lickdick',
+        'lickass': 'lickass', 'rimming': 'lickass',
+        'handjob': 'handjob', 'pajazo': 'handjob',
+        'fingering': 'fingering', 'dedos': 'fingering',
+        'creampie': 'creampie',
+        'facesitting': 'facesitting',
+        'futanari': 'futanari',
+        'pegging': 'pegging',
+        'bondage': 'bondage',
+        'deepthroat': 'deepthroat',
+        'thighjob': 'thighjob', 'muslos': 'thighjob',
+        'yaoi': 'yaoi',
+        'bukkake': 'bukkake',
+        'orgy': 'orgy', 'orgia': 'orgy',
+        'squirting': 'squirting', 'squirt': 'squirting'
     }
 
     const messagesMap = {
@@ -133,6 +154,97 @@ let handler = async (m, { conn, command, usedPrefix }) => {
             mentioned: `${fromName} *está manoseando a* ${whoName}.`,
             quoted: `${fromName} *está manoseando a* ${whoName}.`,
             solo: `${fromName} *está manoseando! >.<*`
+        },
+        // FIX (Megumin): frases de las 18 interacciones nuevas
+        'undress': {
+            mentioned: `${fromName} *le está quitando la ropa a* ${whoName}.`,
+            quoted: `${fromName} *le está encuerando a* ${whoName}.`,
+            solo: `${fromName} *se está quitando la ropa.*`
+        },
+        'cummouth': {
+            mentioned: `${fromName} *le acabó en la boca a* ${whoName}.`,
+            quoted: `${fromName} *le dio en la boca a* ${whoName}.`,
+            solo: `${fromName} *recibió en la boca... qué desastre.*`
+        },
+        'cumshot': {
+            mentioned: `${fromName} *le dejó el cumshot a* ${whoName}.`,
+            quoted: `${fromName} *le hizo un cumshot a* ${whoName}.`,
+            solo: `${fromName} *recibió un cumshot de la nada.*`
+        },
+        'lickdick': {
+            mentioned: `${fromName} *le está lamiendo la pinga a* ${whoName}.`,
+            quoted: `${fromName} *le está lamiendo la pinga a* ${whoName}.`,
+            solo: `${fromName} *está lamiéndosela solo/a.*`
+        },
+        'lickass': {
+            mentioned: `${fromName} *le está lamiendo el trasero a* ${whoName}.`,
+            quoted: `${fromName} *le está lamiendo el trasero a* ${whoName}.`,
+            solo: `${fromName} *se está lamiendo el trasero por curiosidad.*`
+        },
+        'handjob': {
+            mentioned: `${fromName} *le está haciendo una paja a* ${whoName}.`,
+            quoted: `${fromName} *le está dando una rica paja a* ${whoName}.`,
+            solo: `${fromName} *se está haciendo una paja.*`
+        },
+        'fingering': {
+            mentioned: `${fromName} *le está metiendo los dedos a* ${whoName}.`,
+            quoted: `${fromName} *le está metiendo los dedos a* ${whoName}.`,
+            solo: `${fromName} *se está metiendo los dedos.*`
+        },
+        'creampie': {
+            mentioned: `${fromName} *le hizo una creampie a* ${whoName}.`,
+            quoted: `${fromName} *dejó bien relleno/a por dentro a* ${whoName}.`,
+            solo: `${fromName} *quedó bien relleno/a por dentro.*`
+        },
+        'facesitting': {
+            mentioned: `${fromName} *le está sentando la cara a* ${whoName}.`,
+            quoted: `${fromName} *le está sentando la cara a* ${whoName}.`,
+            solo: `${fromName} *se sentó en su propia cara... no preguntes cómo.*`
+        },
+        'futanari': {
+            mentioned: `${fromName} *está haciendo cosas especiales con* ${whoName}.`,
+            quoted: `${fromName} *está haciendo cosas especiales con* ${whoName}.`,
+            solo: `${fromName} *está disfrutando de sus... atributos especiales.*`
+        },
+        'pegging': {
+            mentioned: `${fromName} *le está haciendo pegging a* ${whoName}.`,
+            quoted: `${fromName} *le está haciendo pegging a* ${whoName}.`,
+            solo: `${fromName} *se está pegueando a sí mismo/a.*`
+        },
+        'bondage': {
+            mentioned: `${fromName} *ató con cuerdas a* ${whoName}.`,
+            quoted: `${fromName} *dejó atado/a con cuerdas a* ${whoName}.`,
+            solo: `${fromName} *se ató solo/a y ahora no puede salir.*`
+        },
+        'deepthroat': {
+            mentioned: `${fromName} *le está haciendo un deepthroat a* ${whoName}.`,
+            quoted: `${fromName} *se tragó algo muy hondo de* ${whoName}.`,
+            solo: `${fromName} *se tragó algo muy hondo.*`
+        },
+        'thighjob': {
+            mentioned: `${fromName} *le está haciendo una paja entre los muslos a* ${whoName}.`,
+            quoted: `${fromName} *se está frotando entre los muslos de* ${whoName}.`,
+            solo: `${fromName} *se está frotando entre los muslos.*`
+        },
+        'yaoi': {
+            mentioned: `${fromName} *está teniendo un momento yaoi con* ${whoName}.`,
+            quoted: `${fromName} *está teniendo un momento yaoi con* ${whoName}.`,
+            solo: `${fromName} *está disfrutando de un momento yaoi solo.*`
+        },
+        'bukkake': {
+            mentioned: `${fromName} *le hizo un bukkake a* ${whoName}.`,
+            quoted: `${fromName} *le hizo un bukkake a* ${whoName}.`,
+            solo: `${fromName} *recibió un bukkake de quién sabe quién.*`
+        },
+        'orgy': {
+            mentioned: `${fromName} *está en una orgía con* ${whoName}.`,
+            quoted: `${fromName} *entró en una orgía con* ${whoName}.`,
+            solo: `${fromName} *se metió solo/a a una orgía... raro pero válido.*`
+        },
+        'squirting': {
+            mentioned: `${fromName} *hizo squirt gracias a* ${whoName}.`,
+            quoted: `${fromName} *hizo squirt con* ${whoName}.`,
+            solo: `${fromName} *squirteó sin control.*`
         }
     }
 
@@ -183,7 +295,11 @@ handler.help = [
     'blowjob/bj/mamada', 'fuck2/coger2', 'yuri/lesbianas/tijeras', 'sixnine/69',
     'sexo/sex', 'violar/perra', 'boobjob/rusa', 'spank/nalgada',
     'anal/culiar', 'lickpussy/coño', 'fap/paja', 'follar',
-    'footjob/pies', 'grop/grope/manosear'
+    'footjob/pies', 'grop/grope/manosear',
+    'undress/encuerar', 'cummouth/boca', 'cumshot', 'lickdick', 'lickass/rimming',
+    'handjob/pajazo', 'fingering/dedos', 'creampie', 'facesitting', 'futanari',
+    'pegging', 'bondage', 'deepthroat', 'thighjob/muslos', 'yaoi',
+    'bukkake', 'orgy/orgia', 'squirting/squirt'
 ]
 
 handler.tags = ['nsfw']
@@ -194,7 +310,13 @@ handler.command = [
     'sixnine', '69', 'sexo', 'sex', 'violar', 'perra',
     'boobjob', 'rusa', 'spank', 'nalgada', 'anal', 'culiar',
     'lickpussy', 'coño', 'fap', 'paja', 'follar',
-    'footjob', 'pies', 'grop', 'grope', 'manosear'
+    'footjob', 'pies', 'grop', 'grope', 'manosear',
+    // FIX (Megumin): interacciones nuevas
+    'undress', 'encuerar', 'cummouth', 'boca', 'cumshot', 'lickdick',
+    'lickass', 'rimming', 'handjob', 'pajazo', 'fingering', 'dedos',
+    'creampie', 'facesitting', 'futanari', 'pegging', 'bondage',
+    'deepthroat', 'thighjob', 'muslos', 'yaoi', 'bukkake',
+    'orgy', 'orgia', 'squirting', 'squirt'
 ]
 
 handler.group = true
