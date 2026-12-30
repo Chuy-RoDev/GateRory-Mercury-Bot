@@ -278,6 +278,16 @@ export async function roryJadiBot(options) {
 
         if (connection === 'open') {
             sock.isInit = true
+            // FIX (petición del dueño): marca de tiempo de CUÁNDO quedó abierta
+            // ESTA sesión. Al reconectarse/re-entrar, WhatsApp entrega de golpe
+            // todo lo enviado mientras el sub estaba fuera — el filtro viejo
+            // (startTime, fijado cuando arranca roryJadiBot) dejaba pasar lo
+            // enviado durante la ventana de conexión y el sub contestaba papelas
+            // viejas saturando la consola. Ahora el corte es EXACTAMENTE el
+            // momento en que la sesión quedó abierta (con 3s de gracia por el
+            // desfaze de reloj): lo anterior se ignora y se responde solo lo
+            // que llega con la sesión ya abierta.
+            sock.__abiertaEn = Date.now()
             const subUserJid = sock.user?.id?.split(':')[0] || userId
             const botName = sock.user?.name || sock.user?.verifiedName || 'Bot'
             const cleanJid = subUserJid.replace(/[^0-9]/g, '')
@@ -376,10 +386,18 @@ export async function roryJadiBot(options) {
     if (sock_handler) {
         sock.ev.on('messages.upsert', async (chatUpdate) => {
             if (!sock.isInit) return
+            // corte de reconexión: solo se procesa lo que llegó CON la sesión
+            // abierta (menos 3s de gracia por desfase de reloj). El backlog que
+            // WhatsApp entrega al re-entrar queda ignorado — así el sub no
+            // contesta comandos viejos ni satura la consola.
+            const corteMs = (sock.__abiertaEn || startTime * 1000) - 3000
             for (let msg of chatUpdate.messages) {
                 if (!msg.message) continue
-                let msgTime = msg.messageTimestamp
-                if (msgTime < startTime) continue
+                let msgTime = Number(msg.messageTimestamp)
+                if (!msgTime) continue
+                // el timestamp llega en segundos o milisegundos según versión
+                if (msgTime < 1e12) msgTime *= 1000
+                if (msgTime < corteMs) continue
                 try {
                     // FIX: antes se pasaba chatUpdate completo N veces (uno por mensaje del
                     // lote), así que el ÚLTIMO mensaje se procesaba N veces y los demás se

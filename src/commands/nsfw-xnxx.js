@@ -1,33 +1,40 @@
 import fetch from 'node-fetch'
 import * as cheerio from 'cheerio'
+import fs from 'fs'
+import path from 'path'
 
 // /xnxx · /buscarxnxx — buscador de XNXX (scrape del HTML, sin API oficial).
 // /xnxxdl <número> — descarga el resultado <número> de la última búsqueda de
 // ESTE usuario en ESTE chat (caché en memoria, 30 min).
 // Patrón adaptado de Megumin-Bot-MD (cmds/nsfw/xnxx.ts): scrape de
 // xnxx.com/search/<q>/<página> y extracción de las URLs del player desde el
-// script html5player (setVideoUrlLow/High/HLS). El video sale como DOCUMENTO
-// con miniatura (los mp4 de xnxx pasan de 50MB — como video normal WhatsApp
-// los comprime a porquería o truena el upload).
+// script html5player (setVideoUrlLow/High).
+//
+// FIX (bug del dueño: "hace las búsquedas pero no hace las descargas"):
+//   1. El `timeout` de las peticiones era la opción de node-fetch v2 — aquí hay
+//      v3, que la IGNORA en silencio: una conexión lenta o colgada del CDN dejaba
+//      el 🕒 para siempre sin error ni video. Ahora: AbortController + watchdog
+//      de INACTIVIDAD (aborta si pasan 45s sin llegar datos, no importa cuánto
+//      tarde el total mientras haya flujo).
+//   2. El mp4 se bufferizaba ENTERO en RAM (40-100MB en Termux = muerte). Ahora
+//      se baja en STREAMING a un archivo temporal y se manda como documento
+//      desde el archivo (Baileys lo lee por su cuenta); el tmp se borra al final.
+//   3. Antes de bajar: HEAD de las dos calidades — se manda la ALTA si cabe en
+//      el tope, si no la MEDIA, y si ni la media cabe, error honesto con el
+//      peso para que elija otro video en vez de un silencio eterno.
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36' }
 const ITEMS = 10
 const CACHE_MS = 30 * 60 * 1000
-const DL_TIMEOUT = 60_000
-
-// caché por chat+usuario (clave normalizada sin :device)
-const claveDe = (m) => `${m.chat.split(':')[0]}_${m.sender.split(':')[0]}`
-const limpiarCache = () => {
-    const ahora = Date.now()
-    for (const [k, v] of global.__xnxxCache || []) {
-        if (ahora - v.ts > CACHE_MS) global.__xnxxCache.delete(k)
-    }
-}
+const TOPE_BYTES = 150 * 1024 * 1024   // tope duro de descarga (150 MB)
+const INACTIVIDAD_MS = 45_000          // sin datos durante 45s → abort
+const mb = (b) => (b / 1048576).toFixed(1)
 
 const buscarXnxx = async (query, pagina = 1) => {
     const ruta = pagina > 1 ? `/${pagina}` : ''
+    const ctrl = AbortSignal.timeout(25_000)
     const res = await fetch(`https://www.xnxx.com/search/${encodeURIComponent(query)}${ruta}`, {
         headers: HEADERS,
-        timeout: 20_000
+        signal: ctrl
     })
     if (!res.ok) throw new Error(`XNXX respondió HTTP ${res.status}`)
     const $ = cheerio.load(await res.text())
@@ -54,21 +61,81 @@ const buscarXnxx = async (query, pagina = 1) => {
 }
 
 const descargarXnxx = async (url) => {
-    const res = await fetch(url, { headers: HEADERS, timeout: 20_000 })
+    const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(25_000) })
     if (!res.ok) throw new Error(`XNXX respondió HTTP ${res.status}`)
     const $ = cheerio.load(await res.text())
-    const script = $('#video-player-bg > script:nth-child(6)').html() || ''
+    const script = $('#video-player-bg > script:nth-child(6)').html() || $('script').toArray().map(s => $(s).html()).find(h => /html5player\.setVideoUrlHigh/.test(h || '')) || ''
     const extraer = (re) => (script.match(re) || [])[1] || null
     const low = extraer(/html5player\.setVideoUrlLow\('(.*?)'\);/)
     const high = extraer(/html5player\.setVideoUrlHigh\('(.*?)'\);/)
     if (!low && !high) throw new Error('no pude extraer el mp4 de la página (cambió el player?)')
-    return { mp4: high || low, portada: extraer(/html5player\.setThumbUrl\('(.*?)'\);/) }
+    return { low, high, portada: extraer(/html5player\.setThumbUrl\('(.*?)'\);/) }
 }
 
-const bufferDe = async (url, timeout = DL_TIMEOUT) => {
-    const res = await fetch(url, { headers: HEADERS, timeout })
+// Tamaño de un archivo por HEAD (0 si el servidor no lo dice)
+const tamanoDe = async (url) => {
+    if (!url) return 0
+    try {
+        const res = await fetch(url, { method: 'HEAD', headers: HEADERS, signal: AbortSignal.timeout(15_000) })
+        if (res.ok) return parseInt(res.headers.get('content-length') || '0', 10) || 0
+    } catch { }
+    return 0
+}
+
+// Descarga en STREAMING a archivo: cero buffers gigantes en RAM (Termux-friendly).
+// Aborta si la conexión se queda colgada (watchdog de inactividad).
+const bajarAArchivo = (url, destino) => new Promise((resolve, reject) => {
+    let ultimo = Date.now()
+    let terminado = false
+    const limpiar = () => {
+        clearInterval(timer)
+        try { stream?.destroy?.() } catch { }
+        try { file?.destroy?.() } catch { }
+        try { if (!terminado) fs.rmSync(destino, { force: true }) } catch { }
+    }
+    const fallo = (e) => { if (terminado) return; limpiar(); reject(e instanceof Error ? e : new Error(String(e))) }
+    const timer = setInterval(() => {
+        if (Date.now() - ultimo > INACTIVIDAD_MS) fallo(new Error(`la descarga se quedó colgada (${Math.round(INACTIVIDAD_MS / 1000)}s sin datos)`))
+    }, 3000)
+
+    let stream = null
+    let file = null
+    fetch(url, { headers: HEADERS }).then(res => {
+        if (!res.ok) throw new Error(`descarga HTTP ${res.status}`)
+        stream = res.body
+        file = fs.createWriteStream(destino)
+        stream.on('data', () => { ultimo = Date.now() })
+        stream.on('error', fallo)
+        file.on('error', fallo)
+        file.on('finish', () => {
+            terminado = true
+            clearInterval(timer)
+            try { resolve(fs.statSync(destino).size) } catch (e) { reject(e) }
+        })
+        stream.pipe(file)
+    }).catch(fallo)
+})
+
+const bufferDe = async (url, timeoutMs = 15_000) => {
+    const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(timeoutMs) })
     if (!res.ok) throw new Error(`descarga HTTP ${res.status}`)
-    return await res.buffer()
+    return await res.arrayBuffer()
+}
+
+// carpeta temporal del bot (la crea si no existe)
+const tmpDir = () => {
+    const d = path.join(process.cwd(), 'tmp', 'xnxx')
+    try { fs.mkdirSync(d, { recursive: true }) } catch { }
+    return d
+}
+
+// caché por chat+usuario (clave normalizada sin :device)
+const claveDe = (m) => `${m.chat.split(':')[0]}_${m.sender.split(':')[0]}`
+const limpiarCache = () => {
+    const ahora = Date.now()
+    for (const [k, v] of global.__xnxxCache || []) {
+        if (ahora - v.ts > CACHE_MS) global.__xnxxCache.delete(k)
+    }
 }
 
 let handler = async (m, { conn, command, args, text, usedPrefix }) => {
@@ -91,28 +158,54 @@ let handler = async (m, { conn, command, args, text, usedPrefix }) => {
         }
         const elegido = cache.resultados[num - 1]
         await m.react('🕒')
+
+        const archivo = path.join(tmpDir(), `x_${Date.now()}_${num}.mp4`)
         try {
-            const { mp4, portada } = await descargarXnxx(elegido.url)
-            const videoBuffer = await bufferDe(mp4)
+            const { low, high, portada } = await descargarXnxx(elegido.url)
+            const [tAlta, tMedia] = await Promise.all([tamanoDe(high), tamanoDe(low)])
+
+            // elegir calidad: alta si cabe, media si la alta no cabe, error honesto si ni una
+            let mp4 = null, calidad = ''
+            if (high && tAlta && tAlta <= TOPE_BYTES) { mp4 = high; calidad = `${mb(tAlta)} MB · calidad alta` }
+            else if (low && tMedia && tMedia <= TOPE_BYTES) { mp4 = low; calidad = `${mb(tMedia)} MB · calidad media` }
+            else if (high && tAlta) {
+                await m.react('❌')
+                return m.reply(`ꕤ Ese video pesa *${mb(tAlta)} MB* — muy grande para mandarlo por WhatsApp.\n> Elige otro más corto de la lista.`)
+            } else if (low && tMedia) {
+                await m.react('❌')
+                return m.reply(`ꕤ Ese video pesa *${mb(tMedia)} MB* — muy grande para mandarlo por WhatsApp.\n> Elige otro más corto de la lista.`)
+            } else {
+                mp4 = high || low // sin content-length: intentar igual con watchdog
+                calidad = 'peso desconocido'
+            }
+
+            await m.reply(`ꕤ Bajando el video (*${calidad}*)...\n> En archivos pesados esto tarda un buen rato — no repitas el comando.`)
+
+            const bytes = await bajarAArchivo(mp4, archivo)
+            if (!bytes) throw new Error('la descarga terminó vacía')
+
             let miniatura
             if (portada) {
                 try {
                     const thumbBuf = await bufferDe(portada, 15_000)
-                    if (thumbBuf.length < 8_000_000) miniatura = thumbBuf
-                } catch {}
+                    if (thumbBuf.byteLength < 8_000_000) miniatura = Buffer.from(thumbBuf)
+                } catch { }
             }
+
             await conn.sendMessage(m.chat, {
-                document: videoBuffer,
+                document: { url: archivo },
                 mimetype: 'video/mp4',
                 fileName: `${(elegido.titulo || 'xnxx').replace(/[^a-z0-9]/gi, '_').slice(0, 60)}.mp4`,
                 ...(miniatura ? { jpegThumbnail: miniatura } : {}),
-                caption: `ꕤ *${elegido.titulo.slice(0, 80)}*\n> ${elegido.duracion || '—'} · ${elegido.vistas || '—'} · ${elegido.resolucion || '—'}`
+                caption: `ꕤ *${elegido.titulo.slice(0, 80)}*\n> ${elegido.duracion || '—'} · ${elegido.vistas || '—'} · ${elegido.resolucion || '—'} · ${mb(bytes)} MB`
             }, { quoted: m })
             await m.react('✅')
         } catch (e) {
             console.error('xnxxdl:', e?.message || e)
             await m.react('❌')
             return m.reply(`ꕤ No se pudo descargar el video.\n> ${String(e?.message || e).slice(0, 120)}`)
+        } finally {
+            try { fs.rmSync(archivo, { force: true }) } catch { }
         }
         return
     }

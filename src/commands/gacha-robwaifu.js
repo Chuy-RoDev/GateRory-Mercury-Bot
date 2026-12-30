@@ -114,7 +114,10 @@ let handler = async (m, { conn, usedPrefix, command, text }) => {
             return conn.reply(m.chat, 'ꕤ Debes esperar *' + t.trim() + '* para robar de nuevo.', m, ctxWarn);
         }
 
-        const targetUser = m.mentionedJid?.[0] || m.quoted?.sender || null;
+        // FIX (menciones): m.mentionedJid es un getter ASYNC — sin await siempre
+        // daba undefined y "robar con mención" jamás detectaba al objetivo.
+        const mencionArr = await Promise.resolve(m.mentionedJid).catch(() => [])
+        const targetUser = (Array.isArray(mencionArr) && mencionArr[0]) || m.quoted?.sender || null;
         const nombrePersonaje = (text || '').replace(/@\d+/g, '').trim();
 
         if (!nombrePersonaje) {

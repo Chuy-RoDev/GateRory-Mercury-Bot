@@ -14,9 +14,9 @@
 //               el comando, funciona aunque el before no se llegue a ejecutar)
 import {
     fetchPosts, suggestTags, resolverTag, setSesion, delSesionFlexible,
-    getSesionFlexible, manejarRespuesta, esTagProhibido,
+    getSesionFlexible, manejarRespuesta, esTagProhibido, conConteosHonestos, contarPosts,
     parsearLista, limpiarLinea, parsearOpcionesLista, iniciarWizard,
-    resumenTag, textoFormato, textoTags, CAPS, PAGINA
+    resumenHonesto, textoFormato, textoTags, CAPS, PAGINA
 } from '../../lib/r34flow.js'
 
 const VIDEO_CMDS = ['r34vid', 'rule34vid', 'rulevid']
@@ -114,12 +114,12 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
             return m.reply(`Ese tag no me sirve... escribe algo con letras, *Pervertido.*`)
         }
 
-        // BLOQUEO DURO (menores/prohibido): se responde ANTES de tocar la API.
+        // BLOQUEO DURO (menores/asco/prohibido): se responde ANTES de tocar la API.
         // El mismo motor bloquea buscar/resolver/autocompletar/lista/cola —
         // esto solo pone el mensaje claro de entrada.
         if (esTagProhibido(cleanTag)) {
             await m.react('🚫')
-            return m.reply(`ꕤ *No.* *"${cleanTag}"* está bloqueado — contenido de menores o prohibido no lo toco ni por error.\n> Este filtro NO se apaga: vale para el comando, la lista, la cola y el autocomplete.`)
+            return m.reply(`ꕤ *No.* *"${cleanTag}"* está bloqueado — contenido de menores, asqueroso (pedos/escatal) o prohibido no lo toco ni por error.\n> Este filtro NO se apaga: vale para el comando, la lista, la cola y el autocomplete.`)
         }
 
         // ── DIRECTOS: /r34 tag video|imagen|mix [N] (o /r34vid tag) ──
@@ -144,6 +144,10 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
                 if (candidatos.length >= 7) break
                 candidatos.push(s)
             }
+            // conteo honesto del menú (negaciones anti-IA/anti-asco, con caché):
+            // antes mostrábamos el total del autocomplete (con IA) y el dueño
+            // veía 10.007 cuando el filtro de verdad dejaba ~4.000
+            await conConteosHonestos(candidatos)
             setSesion(m.chat, { paso: 'tags', tag: cleanTag, tags: candidatos, count: 0, dueno: m.sender, formatoDirecto: { tipo, cantidad } })
             await m.react('✔️')
             const pideN = cantidad !== tope ? ` ${cantidad}` : ''
@@ -173,11 +177,14 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
             if (s.tag === resuelto.tag || candidatos.some(c => c.tag === s.tag)) continue
             candidatos.push(s)
         }
+        // conteo honesto de todos los candidatos del menú (con caché)
+        await conConteosHonestos(candidatos)
         if (candidatos.length > 1) {
             setSesion(m.chat, { paso: 'tags', tag: cleanTag, tags: candidatos, count: 0, dueno: m.sender, probados: [cleanTag] })
             await m.react('✔️')
+            const totalHonesto = await contarPosts(resuelto.tag).catch(() => 0)
             const nota = resuelto.directo
-                ? `ꕤ *${resuelto.tag}* tal cual tiene *${resuelto.posts.length.toLocaleString('es')} posts* sin IA — ¿es el correcto? Estos también hay:\n\n`
+                ? `ꕤ *${resuelto.tag}* tal cual tiene *${(totalHonesto || resuelto.posts.length).toLocaleString('es')} posts* sin IA — ¿es el correcto? Estos también hay:\n\n`
                 : `ꕤ Encontré *${candidatos.length} tags* parecidos a *${cleanTag}* en *Rule34*:\n\n> El *#1* es el que más posts tiene.\n\n`
             return m.reply(textoTags(cleanTag, candidatos, nota))
         }
@@ -188,7 +195,7 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
             : resuelto.posts
         setSesion(m.chat, { paso: 'formato', tag: resuelto.tag, count: posts.length, dueno: m.sender })
         await m.react('✔️')
-        return m.reply(`${resumenTag(resuelto.tag, posts.length)}\n\n${textoFormato(resuelto.tag)}`)
+        return m.reply(`${await resumenHonesto(resuelto.tag, posts.length)}\n\n${textoFormato(resuelto.tag)}`)
 
     } catch (e) {
         console.error('Error Rule34:', e)

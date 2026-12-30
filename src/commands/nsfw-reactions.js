@@ -1,24 +1,24 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { getModo, fraseReaccion } from '../../lib/personalidad.js'
+import { objetivoDe } from '../../lib/menciones.js'
 
 const nsfwData = JSON.parse(readFileSync(join(process.cwd(), 'src/json', 'nsfw.json')))
 
-let handler = async (m, { conn, command, usedPrefix }) => {
+let handler = async (m, { conn, command, usedPrefix, participants }) => {
     const pref = Array.isArray(global.prefix) ? global.prefix[0] : (global.prefix || usedPrefix || '/')
 
     if (!global.db?.data?.chats?.[m.chat]?.nsfw && m.isGroup) {
         return m.reply(`ꕤ El contenido *NSFW* está desactivado en este grupo.\n» Un administrador puede activarlo con: *${pref}nsfw on*`)
     }
 
-    // Extracción limpia de JIDs y soporte para contexto de menciones
-    const contextInfo = m.message?.extendedTextMessage?.contextInfo || m.msg?.contextInfo
+    // FIX (bug del dueño): la mención se leía SIN await — m.mentionedJid es un
+    // getter async y devolvía la Promesa → la mención "no existía" y las
+    // interacciones salían en modo "solo". Ahora objetivoDe() resuelve:
+    // mención real (LID→PN) → citado → @número → @nombre escrito a mano
+    // entre los participantes → remitente.
     let senderJid = typeof m.sender === 'string' ? m.sender : String(m.sender || '')
-    
-    let quotedSender = m.quoted ? (typeof m.quoted.sender === 'string' ? m.quoted.sender : String(m.quoted.sender || '')) : null
-    let mentionedJid = (m.mentionedJid && m.mentionedJid.length > 0) ? m.mentionedJid[0] : contextInfo?.mentionedJid?.[0]
-
-    let userId = quotedSender || mentionedJid || senderJid
+    let userId = await objetivoDe(m, { participantes: participants || [] })
     if (typeof userId !== 'string' || !userId.includes('@')) userId = senderJid
 
     // Formato de etiqueta directo (@número) para que WhatsApp lo reconozca

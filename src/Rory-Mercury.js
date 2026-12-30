@@ -116,19 +116,60 @@ async function procesarMensaje(m, chatUpdate) {
         let isPrimary = false
 
         if (primaryDigits) {
-            // FIX: también revisamos c.sock?.user?.jid y c.jid — los entries de
-            // global.conns son { sock, subId, jid, ... } (NO exponen .user directo).
-            // FIX (LID): el match ahora es contra TODOS los formatos de cada socket
-            // (user.id/lid) y también c.subId (el teléfono del sub) — el primary
-            // puede haberse guardado en PN o en LID.
-            const isPrimaryAlive = digitosDeSocket(global.conn?.user).has(primaryDigits) ||
-                (Array.isArray(global.conns) && global.conns.some(c =>
-                    digitosDeSocket(c.sock?.user).has(primaryDigits) ||
-                    parseNum(c.user?.jid) === primaryDigits ||
-                    parseNum(c.jid) === primaryDigits ||
-                    parseNum(c.subId) === primaryDigits))
+            // FIX (sub-bot muerto): el gate solo miraba si el primary estaba en
+            // global.conns — un sub con el ws medio muerto (reconectando,
+            // CLOSING) o cuya cuenta SALIÓ del grupo seguía "vivo" en la lista,
+            // el grupo quedaba mudo y el dueño no podía ni volver al principal
+            // (el estándar /setprimary lo ignoraba el propio gate). Ahora:
+            // · el principal de fábrica SIEMPRE cuenta como vivo, y
+            // · un sub solo es primary si su ws está ABIERTO de verdad Y sigue
+            //   siendo miembro del grupo; si no, se revierte al principal solo.
+            const mainEsPrimary = digitosDeSocket(global.conn?.user).has(primaryDigits)
+            let subPrimaryVivo = null
+            if (!mainEsPrimary && Array.isArray(global.conns)) {
+                subPrimaryVivo = global.conns.find(c => {
+                    if (!c?.sock) return false
+                    const rs = c.sock.ws?.socket?.readyState ?? c.sock.ws?.readyState
+                    if (rs !== undefined && rs !== ws.OPEN) return false
+                    return digitosDeSocket(c.sock?.user).has(primaryDigits) ||
+                        parseNum(c.user?.jid) === primaryDigits ||
+                        parseNum(c.jid) === primaryDigits ||
+                        parseNum(c.subId) === primaryDigits
+                })
+            }
+            const isPrimaryAlive = mainEsPrimary || Boolean(subPrimaryVivo)
             if (isPrimaryAlive) {
                 isPrimary = misDigitos.has(primaryDigits)
+                // ¿El sub con la primacía sigue EN el grupo? Si su cuenta salió,
+                // nunca ve los mensajes y el grupo queda mudo → se revierte.
+                // Solo con participantes reales (metadata caída = [] → no se toca).
+                if (subPrimaryVivo && m.isGroup) {
+                    try {
+                        const ahoraMeta = Date.now()
+                        let metaParts = null
+                        const cacheado = groupMetadataCache.get(mChat)
+                        if (cacheado && ahoraMeta - cacheado.timestamp < 15000) {
+                            metaParts = cacheado.participants
+                        } else {
+                            const meta = await this.groupMetadata(mChat).catch(() => ({}))
+                            metaParts = (meta.participants || []).map(p => global.normalizaParticipante(p))
+                            if (metaParts.length) groupMetadataCache.set(mChat, { metadata: meta, participants: metaParts, timestamp: ahoraMeta })
+                        }
+                        if (metaParts && metaParts.length) {
+                            const digitosSub = new Set([
+                                parseNum(subPrimaryVivo.jid), parseNum(subPrimaryVivo.subId),
+                                ...digitosDeSocket(subPrimaryVivo.sock?.user)
+                            ])
+                            const sigueDentro = metaParts.some(u =>
+                                (u.pn && digitosSub.has(parseNum(u.pn))) ||
+                                (u.lid && digitosSub.has(parseNum(u.lid))))
+                            if (!sigueDentro) {
+                                chat.primaryBot = null
+                                isPrimary = isMainBot
+                            }
+                        }
+                    } catch { }
+                }
             } else {
                 chat.primaryBot = null
                 isPrimary = isMainBot
@@ -145,10 +186,16 @@ async function procesarMensaje(m, chatUpdate) {
         // claim/rollwaifu/rw — o sea, AMBOS sockets ejecutaban el mismo comando:
         // /setprimary respondía dos veces (el "le daba primary al sub" que se veía
         // doble), y rw/c/claim/rollwaifu (alias de GACHA) consumían rolls y cooldown
-        // por duplicado. Ahora siguen las reglas normales de primacía. Solo autorw
-        // queda exento: es feature del principal (los subs ya la bloquean arriba) y
-        // así sigue alcanzable aunque un sub tenga la primacía del grupo.
-        const isExemptCmd = /^[/.!:🖤]?autorw(\s+|$)/i.test(m.text?.trim() || '')
+        // por duplicado. Ahora siguen las reglas normales de primacía.
+        // EXCEPCIÓN (petición del dueño): /setprimary queda exento — si el sub con
+        // la primacía se cae o sale del grupo, el principal TIENE que poder atender
+        // el /setprimary que lo reverte (el dedupe de sockets-setprimary.js evita
+        // la doble respuesta). También vale la forma con prefijo de sub
+        // ("p/setprimary") para que el revert funcione igual sin importar quién
+        // iba a atenderlo.
+        const textoCrudoCmd = m.text?.trim() || ''
+        const mSubPrefix = /^([a-z0-9]{1,24})\/setprimary(\s+|$)/i.exec(textoCrudoCmd)
+        const isExemptCmd = /^[/.!:🖤]?(setprimary|autorw)(\s+|$)/i.test(textoCrudoCmd) || Boolean(mSubPrefix)
 
         if (m.text && !isExemptCmd) {
             const textTrimmed = m.text.trim()
@@ -232,6 +279,13 @@ async function procesarMensaje(m, chatUpdate) {
                 if (!resto) return
                 m.text = '/' + resto
             }
+        }
+
+        // Reescritura de la forma "p/setprimary ..." → "/setprimary ..." para que
+        // el dispatcher la encuentre aunque el sub que la iba a atender esté muerto.
+        if (mSubPrefix && !/^[/.!:🖤]/.test(textoCrudoCmd)) {
+            const restoCmd = textoCrudoCmd.replace(/^[a-z0-9]{1,24}\/setprimary\s*/i, '')
+            m.text = '/setprimary' + (restoCmd ? ' ' + restoCmd : '')
         }
 
         // FIX (sub-bot): la compuerta de arriba solo miraba m.text — un media SIN

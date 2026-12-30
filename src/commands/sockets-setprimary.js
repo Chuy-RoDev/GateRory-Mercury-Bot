@@ -5,11 +5,10 @@ const handler = async (m, { conn, args, usedPrefix }) => {
 
   try {
     // FIX (sub-bot): dedupe por id de mensaje. En un grupo con sub-bot el MISMO
-    // mensaje llega a TODOS los sockets. El primero que lo procesa asigna el
-    // primary; si asigna a OTRO socket, ese otro re-evalúa el mismo mensaje ya
-    // como "primary" y lo ejecuta OTRA VEZ → doble "Se ha establecido..." y doble
-    // escritura (el bug clásico: "le da primary al sub y responden los dos").
-    // Solo el PRIMER socket que ve el mensaje ejecuta; los demás no-op.
+    // mensaje llega a TODOS los sockets — y ahora que /setprimary está EXENTO
+    // del gate de primacía (para que el dueño pueda revertir aunque el sub
+    // esté caído), TODOS los sockets vivos lo ven. Solo el PRIMERO que lo
+    // procesa ejecuta; los demás no-op. Así no hay doble "Se ha establecido...".
     const dedupeKey = m.key?.id ? `setprimary:${m.key.id}` : null
     if (dedupeKey) {
       if (!global.__dedupeSetprimary) global.__dedupeSetprimary = new Set()
@@ -20,15 +19,21 @@ const handler = async (m, { conn, args, usedPrefix }) => {
 
     if (!m.isGroup) return conn.reply(m.chat, 'ꕤ Este comando solo se puede usar en grupos.', m)
 
+    // FIX (bug del dueño): los jids de Baileys traen sufijo de dispositivo
+    // ("52155...:5@s.whatsapp.net") — el getDigits viejo NO separaba ':' y
+    // armaba "52155...5" (15-16 dígitos). El número del principal JAMÁS
+    // matcheaba y revertir moría en "no corresponde a un Socket activo".
+    // Ahora se separa ':' ANTES de quedarse con los dígitos.
     const getDigits = (str) => {
       if (!str) return ''
-      return String(str).replace(/[^0-9]/g, '')
+      const s = Array.isArray(str) ? String(str[0]) : String(str)
+      return s.split('@')[0].split(':')[0].replace(/[^0-9]/g, '')
     }
 
     // 1. Obtención de participantes y metadatos del grupo
     const meta = await conn.groupMetadata(m.chat).catch(() => null)
     const participants = meta?.participants || []
-    
+
     // Resolver identificador del emisor (LID o JID normal)
     const senderRaw = m.sender || ''
     let senderDigits = getDigits(senderRaw)
@@ -40,7 +45,7 @@ const handler = async (m, { conn, args, usedPrefix }) => {
 
     // Lista de Owners normalizada
     const ownerNumbers = (Array.isArray(global.owner) ? global.owner : [global.owner]).map(o => getDigits(o))
-    
+
     // Verificación de rango de Administrador
     const isAdmin = participants.some(p => {
       const pId = getDigits(p.id)
@@ -53,22 +58,37 @@ const handler = async (m, { conn, args, usedPrefix }) => {
       return conn.reply(m.chat, 'ꕤ Solo los administradores del grupo pueden usar este comando.', m, ctxErr)
     }
 
-    // 2. Extraer objetivo (mención, cita o argumento)
-    let rawTarget = m.msg?.contextInfo?.mentionedJid?.[0] || (m.quoted ? m.quoted.sender : null) || args[0]
-    if (!rawTarget && m.mentionedJid) {
-      rawTarget = Array.isArray(m.mentionedJid) ? m.mentionedJid[0] : m.mentionedJid
+    // 2. Extraer objetivo — palabra clave, mención (async), cita o argumento.
+    // FIX (bug del dueño): "/setprimary principal" ahora revierte sin mención
+    // — aunque el sub-bot esté caído o ya no exista, el principal siempre
+    // puede reclamarse. m.mentionedJid es un getter ASYNC: se espera bien.
+    const primera = String(args?.[0] || '').toLowerCase().replace(/[^a-z]/g, '')
+    const esRevert = /^(principal|primario|main|reset|normal|revertir|revert)$/.test(primera)
+
+    let rawTarget = null
+    if (esRevert) {
+      rawTarget = global.conn?.user?.id || global.conn?.user?.jid || conn.user?.id || conn.user?.jid || null
+    }
+    if (!rawTarget) {
+      let mencion = []
+      try {
+        const res = await m.mentionedJid
+        if (Array.isArray(res)) mencion = res.filter(Boolean)
+      } catch { }
+      rawTarget = mencion[0] ||
+        m.msg?.contextInfo?.mentionedJid?.[0] ||
+        (m.quoted ? m.quoted.sender : null) ||
+        (esRevert ? null : args[0]) || null
     }
 
     if (!rawTarget) {
-      return conn.reply(m.chat, `ꕤ Menciona, cita o escribe el número del Bot para configurarlo como principal.\n> Ejemplo: *${usedPrefix}setprimary @bot*`, m, ctxErr)
+      return conn.reply(m.chat, `ꕤ Menciona, cita o escribe el número del Bot para configurarlo como principal.\n> Ejemplo: *${usedPrefix}setprimary @bot*\n> Volver al de fábrica: *${usedPrefix}setprimary principal*`, m, ctxErr)
     }
 
     // FIX (LID): la mención o cita del objetivo puede llegar como @lid (los grupos
-    // de WhatsApp viven en LID) y los dígitos del LID NO son los del número real —
-    // abajo chocaba contra la lista de sockets activos (PN) y el comando moría con
-    // "no corresponde a un Socket activo" SIN guardar nada. Se resuelve igual que
-    // el sender de arriba: participantes (lid→id/phoneNumber), lidMap global, caché
-    // del lidResolver y, de última, el socket activo cuyo .user.lid coincida.
+    // de WhatsApp viven en LID) y los dígitos del LID NO son los del número real.
+    // Se resuelve: participantes (lid→id/phoneNumber), lidMap global, caché del
+    // lidResolver y, de última, el socket activo cuyo .user.lid coincida.
     const resolverPnObjetivo = (raw) => {
       const digitos = getDigits(raw)
       if (!digitos || !String(raw).includes('@lid')) return digitos
@@ -94,20 +114,28 @@ const handler = async (m, { conn, args, usedPrefix }) => {
       return conn.reply(m.chat, `ꕤ No se pudo identificar el número del bot objetivo.`, m, ctxErr)
     }
 
-    // 3. Recopilar Sockets activos (Bot Principal + Sub-Bots)
-    const mainBotRaw = global.conn?.user?.id || global.conn?.user?.jid || conn.user?.id || conn.user?.jid || ''
-    const mainBotDigits = getDigits(mainBotRaw)
+    // 3. El principal de fábrica: TODOS sus formatos (id con :device, jid, lid).
+    // Se acepta SIEMPRE — vive en este mismo proceso y es el fallback natural
+    // del dueño ("revertir aunque el sub-bot esté caído o ya no exista").
+    const mainDigitos = new Set()
+    const fuentesMain = [
+      global.conn?.user?.id, global.conn?.user?.jid, global.conn?.user?.lid,
+      conn.user?.id, conn.user?.jid, conn.user?.lid
+    ]
+    for (const v of fuentesMain) {
+      const d = getDigits(v)
+      if (d) mainDigitos.add(d)
+    }
+    const esObjetivoPrincipal = mainDigitos.has(targetDigits)
 
+    // 4. Sub-bots activos: PN y LID de cada socket vivo de verdad
     const activeSubDigits = new Set()
-    // FIX (LID): el .user.lid de cada socket también es identidad válida — si el
-    // objetivo llega por LID y no se pudo resolver a PN, igual se acepta si el LID
-    // corresponde a un socket vivo; y para guardar el primaryBot SIEMPRE en PN se
-    // mapea lid→PN de ese mismo socket.
     const lidAPn = new Map()
     if (Array.isArray(global.conns)) {
       for (const c of global.conns) {
-        const isAlive = c?.sock?.ws?.socket?.readyState !== ws.CLOSED
-        if (isAlive) {
+        const rs = c?.sock?.ws?.socket?.readyState ?? c?.sock?.ws?.readyState
+        const isAlive = rs === undefined ? true : (rs === ws.OPEN || rs === ws.CONNECTING)
+        if (c?.sock && isAlive) {
           const possibleSources = [c?.jid, c?.subId, c?.sock?.user?.id, c?.sock?.user?.jid]
           for (const raw of possibleSources) {
             const d = getDigits(raw)
@@ -121,36 +149,33 @@ const handler = async (m, { conn, args, usedPrefix }) => {
         }
       }
     }
-    const mainLidDigits = getDigits(global.conn?.user?.lid)
-    if (mainLidDigits && mainBotDigits) lidAPn.set(mainLidDigits, mainBotDigits)
 
-    const allActiveDigits = Array.from(new Set([mainBotDigits, ...activeSubDigits]))
-
-    // 4. Validación de Socket activo — contra PN y LID del socket
-    const esLidSinResolver = String(rawTarget).includes('@lid') && !lidAPn.get(targetDigits) && !allActiveDigits.includes(targetDigits)
-    if (!allActiveDigits.includes(targetDigits) && !lidAPn.has(targetDigits)) {
+    // 5. Validación de Socket activo — el principal SIEMPRE pasa; los subs
+    //    tienen que estar conectados de verdad.
+    if (!esObjetivoPrincipal && !activeSubDigits.has(targetDigits) && !lidAPn.has(targetDigits)) {
+      const esLidSinResolver = String(rawTarget).includes('@lid')
       return conn.reply(m.chat, esLidSinResolver
-        ? `ꕤ El @${targetDigits} es un LID y no pude resolverlo a ningún Socket activo. Escribe el número directo.\n> Ejemplo: *${usedPrefix}setprimary 5215512345678*`
-        : `ꕤ El número @${targetDigits} no corresponde a un Socket activo en este momento.`, m, { mentions: [`${targetDigits}@s.whatsapp.net`] })
+        ? `ꕤ El @${targetDigits} es un LID y no pude resolverlo a ningún Socket activo. Escribe el número directo o usa *${usedPrefix}setprimary principal*.\n> Ejemplo: *${usedPrefix}setprimary 5215512345678*`
+        : `ꕤ El número @${targetDigits} no corresponde a un Socket activo en este momento.\n> Para volver al bot de fábrica: *${usedPrefix}setprimary principal*`, m, { mentions: [`${targetDigits}@s.whatsapp.net`] })
     }
 
-    // El primaryBot se guarda SIEMPRE en PN: si el match fue por LID, se usa el PN de ese socket
-    const digitsParaGuardar = lidAPn.get(targetDigits) || targetDigits
+    // El primaryBot se guarda SIEMPRE en PN: si el match fue por LID, se usa el
+    // PN de ese socket. Para el principal se prefiere su id/jid (formato PN).
+    const digitsParaGuardar = esObjetivoPrincipal
+      ? (getDigits(global.conn?.user?.id) || getDigits(global.conn?.user?.jid) || getDigits(conn.user?.id) || targetDigits)
+      : (lidAPn.get(targetDigits) || targetDigits)
     const targetFullJid = `${digitsParaGuardar}@s.whatsapp.net`
     const chat = global.db.data.chats[m.chat] || (global.db.data.chats[m.chat] = {})
 
-    if (chat.primaryBot === targetFullJid) {
+    if (chat.primaryBot === targetFullJid && !esRevert) {
       return conn.reply(m.chat, `ꕤ El bot @${digitsParaGuardar} ya es el principal en este grupo.`, m, { mentions: [targetFullJid] })
     }
 
-chat.primaryBot = targetFullJid
+    chat.primaryBot = targetFullJid
 
-// FIX: aquí se sobreescribía sock.customPrefix con el prefijo del grupo ('/' o ':').
-// Al perder la primacía más tarde, el subbot quedaba con un customPrefix genérico que
-// pisaba su prefijo propio (inicial del nombre). La primacía ya la resuelve
-// chat.primaryBot dentro del handler, así que no hace falta tocar customPrefix.
-
-await conn.reply(m.chat, `ꕤ Listo. Se ha establecido a @${digitsParaGuardar} como Bot primario.\n> Todos los comandos serán respondidos por este Socket.`, m, { mentions: [targetFullJid] })
+    await conn.reply(m.chat, esObjetivoPrincipal
+      ? `ꕤ Listo. El *principal* vuelve a mandar en este grupo.\n> Todos los comandos los responde el bot de fábrica.`
+      : `ꕤ Listo. Se ha establecido a @${digitsParaGuardar} como Bot primario.\n> Todos los comandos serán respondidos por este Socket.`, m, { mentions: [targetFullJid] })
   } catch (e) {
     conn.reply(m.chat, `ꕤ Error: ${e.message}`, m)
   }
@@ -161,4 +186,4 @@ handler.tags = ['grupo']
 handler.command = ['setprimary']
 handler.group = true
 
-export default handler     
+export default handler

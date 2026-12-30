@@ -1,4 +1,5 @@
 import fetch from 'node-fetch'
+import { objetivoDe, nombreDe } from '../../lib/menciones.js'
 
 const captions = {
   peek: (from, to) => from === to ? `\`${from}\` está espiando detrás de una puerta! 👀` : `\`${from}\` está espiando a \`${to}\`! 👀`,
@@ -97,31 +98,21 @@ const getVideo = async (category) => {
   return null
 }
 
-let handler = async (m, { conn, command, usedPrefix }) => {
+let handler = async (m, { conn, command, usedPrefix, participants }) => {
   const currentCommand = commandAliases[command.toLowerCase()] || command.toLowerCase()
   if (!captions[currentCommand]) return
 
-  const contextInfo = m.message?.extendedTextMessage?.contextInfo || m.msg?.contextInfo
-
+  // FIX (bug del dueño): antes la mención se leía SIN await — m.mentionedJid es
+  // un getter async y devolvía la Promesa, así que la mención "no existía" y
+  // /pat @Perez salía "se acaricia a sí mismo". Ahora todo pasa por
+  // objetivoDe(): mención real → citado → @número → @nombre escrito a mano
+  // entre los participantes → remitente (el "a sí mismo" solo cuando toca).
   let senderJid = typeof m.sender === 'string' ? m.sender : String(await m.sender || '')
-  let quotedSender = m.quoted ? (typeof m.quoted.sender === 'string' ? m.quoted.sender : String(await m.quoted.sender || '')) : null
-  let mentionedJid = (m.mentionedJid && m.mentionedJid.length > 0) ? m.mentionedJid[0] : contextInfo?.mentionedJid?.[0]
-
-  let who = quotedSender || mentionedJid || senderJid
+  let who = await objetivoDe(m, { participantes: participants || [] })
   if (typeof who !== 'string' || !who.includes('@')) who = senderJid
 
-  let getUsername = async (jid) => {
-    try {
-      if (!jid || typeof jid !== 'string') return 'usuario'
-      const name = global.db?.data?.users?.[jid]?.name || await conn.getName(jid)
-      return typeof name === 'string' && name.trim() ? name : jid.split('@')[0]
-    } catch {
-      return typeof jid === 'string' ? jid.split('@')[0] : 'usuario'
-    }
-  }
-
-  let fromName = await getUsername(senderJid)
-  let toName = await getUsername(who)
+  let fromName = await nombreDe(senderJid, conn)
+  let toName = await nombreDe(who, conn)
 
   const caption = captions[currentCommand](fromName, toName)
 

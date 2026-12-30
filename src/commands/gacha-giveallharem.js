@@ -25,8 +25,11 @@ let handler = async (m, { conn, usedPrefix, command, text }) => {
         }
 
         // Obtener usuario mencionado
-        const mentionedUsers = m.mentionedJid || [];
-        const targetUser = mentionedUsers[0] || (m.quoted ? m.quoted.sender : null);
+        // FIX (menciones): m.mentionedJid es un getter ASYNC — sin await llegaba
+        // la Promesa cruda y mentionedUsers[0] era undefined: nunca veía al
+        // objetivo y mandaba "debes mencionar a quien..." aunque hubiera mención.
+        const mentionedUsers = await Promise.resolve(m.mentionedJid).catch(() => [])
+        const targetUser = (Array.isArray(mentionedUsers) && mentionedUsers[0]) || (m.quoted ? m.quoted.sender : null);
 
         // Validar usuario objetivo
         if (!targetUser || typeof targetUser !== 'string' || !targetUser.includes('@')) {
