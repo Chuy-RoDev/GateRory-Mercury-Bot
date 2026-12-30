@@ -60,16 +60,74 @@ const buscarXnxx = async (query, pagina = 1) => {
     return resultados.slice(0, ITEMS)
 }
 
+// Pipeline puro de extracción (exportado para tests): 3 CAPAS sobre el HTML,
+// la primera que traiga mp4 gana.
+// CAPA 1 — el player clásico, buscado en TODA la página (el script
+// "#video-player-bg > script:nth-child(6)" se mueve cuando xnxx suma/quita
+// scripts y las comillas dobles también existen) + des-escape de las URLs
+// que xnxx a veces manda con \u002F o \/ en vez de /.
+// CAPA 2 — JSON-LD: el bloque schema.org de la página trae "contentUrl" con el
+// mp4 (la calidad alta). Es INDEPENDIENTE del player: sobrevive aunque el
+// html5player cambie de formato, se mueva de script o directamente no cargue.
+// CAPA 3 — última red: cualquier mp4 del CDN de xnxx que aparezca en el HTML.
+export const extraerDe = (html) => {
+    const desescapar = (s) => s.replace(/\\u002F/gi, '/').replace(/\\\//g, '/').replace(/\\'/g, "'")
+    const capa = (re) => {
+        const m = html.match(re)
+        return m ? desescapar(m[1]) : null
+    }
+    let low = capa(/setVideoUrlLow\('([^']+)'\)/) || capa(/setVideoUrlLow\("([^"]+)"\)/)
+    let high = capa(/setVideoUrlHigh\('([^']+)'\)/) || capa(/setVideoUrlHigh\("([^"]+)"\)/)
+    const portada = capa(/setThumbUrl\('([^']+)'\)/) || capa(/setThumbUrl\("([^"]+)"\)/)
+    if (!high) high = capa(/"contentUrl"\s*:\s*"([^"]+\.mp4[^"]*)"/)
+    if (!high) {
+        const u = html.match(/https?:\/\/[a-z0-9.-]*xnxx-cdn\.com\/[^\s"'<>]+\.mp4[^\s"'<>]*/i)
+        if (u) high = desescapar(u[0])
+    }
+    return { low, high, portada }
+}
+
+// Detector de páginas trampa (exportado para tests): HTTP 200 que NO es el
+// video. Verificación anti-bot de Cloudflare, interstitial regional o página
+// de video borrado servida con 200. Devuelve la causa o null si la página parece sana.
+export const detectarTrampa = (html) => {
+    if (/just a moment|cf-chl|cf-browser-verification|challenge-platform|attention required/i.test(html)) {
+        return 'xnxx puso una verificación anti-bot en el camino (IP marcada) — espera un rato y prueba de nuevo'
+    }
+    if (/no longer available|has been deleted|video not found|page not found/i.test(html)) {
+        return 'ese video ya no existe en xnxx (lo borraron) — elige otro de la lista'
+    }
+    return null
+}
+
 const descargarXnxx = async (url) => {
     const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(25_000) })
-    if (!res.ok) throw new Error(`XNXX respondió HTTP ${res.status}`)
-    const $ = cheerio.load(await res.text())
-    const script = $('#video-player-bg > script:nth-child(6)').html() || $('script').toArray().map(s => $(s).html()).find(h => /html5player\.setVideoUrlHigh/.test(h || '')) || ''
-    const extraer = (re) => (script.match(re) || [])[1] || null
-    const low = extraer(/html5player\.setVideoUrlLow\('(.*?)'\);/)
-    const high = extraer(/html5player\.setVideoUrlHigh\('(.*?)'\);/)
-    if (!low && !high) throw new Error('no pude extraer el mp4 de la página (cambió el player?)')
-    return { low, high, portada: extraer(/html5player\.setThumbUrl\('(.*?)'\);/) }
+    if (!res.ok) {
+        const causa = res.status === 404 ? ' — ese video ya no existe (lo borraron), elige otro de la lista'
+            : (res.status === 403 || res.status === 503) ? ' — xnxx nos bloqueó la petición (anti-bot), intenta en unos minutos' : ''
+        throw new Error(`XNXX respondió HTTP ${res.status}${causa}`)
+    }
+    const html = await res.text()
+
+    // FIX (bug del dueño: "no pude extraer el mp4 (cambió el player?)"): el error
+    // viejo mentía — de mi lado el player SIGUE igual, así que lo que llega a otro
+    // IP/rideo es otra cosa con HTTP 200: página de verificación anti-bot, variante
+    // regional o un interstitial. Detección de páginas trampa ANTES de extraer,
+    // con la causa de verdad en el mensaje.
+    const trampa = detectarTrampa(html)
+    if (trampa) throw new Error(trampa)
+
+    const { low, high, portada } = extraerDe(html)
+    if (!low && !high) {
+        // Error con DIAGNÓSTICO de verdad: qué llegó y qué tenía, para que el
+        // siguiente reporte diga la causa real y no "cambió el player?" a ciegas.
+        const conPlayer = /html5player/.test(html)
+        const pista = conPlayer
+            ? 'la página trae el player pero sin urls mp4 (formato nuevo — reporta al bot)'
+            : 'la página llegó SIN el player (anti-bot o variante rara del sitio)'
+        throw new Error(`no pude extraer el mp4 (${pista} — llegaron ${(html.length / 1024).toFixed(0)} KB)`)
+    }
+    return { low, high, portada }
 }
 
 // Tamaño de un archivo por HEAD (0 si el servidor no lo dice)
