@@ -145,6 +145,12 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
       diversion: `
 \`˚.⋆ֹ  ꒰ D I V E R S I Ó N ꒱ ㆍ₊⊹\`
 > Comandos para pasar el rato.
+> *${_p}c4 • ${_p}conecta4* + <@mencion>
+> ⚘ Conecta 4 — reta a alguien o juega contra el bot (mandas el número de columna).
+> *${_p}ttt • ${_p}gato* + <@mencion>
+> ⚘ Gato (tres en línea) — contra un amigo o el bot (mandas el número de casilla).
+> *${_p}ahorcado • ${_p}hangman*
+> ⚘ Adivina la palabra letra por letra — responde al tablero.
 > *${_p}8ball • ${_p}pregunta* + [pregunta]
 > ⚘ Pregunta a la bola mágica del destino.
 > *${_p}adivinar • ${_p}guess* + <@usuario> [monto]
@@ -392,6 +398,8 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Establecer tu descripción.
 > *${_p}setgenre • ${_p}setgenero* + Hombre / Mujer
 > ⚘ Establecer tu género.
+> *${_p}hobby • ${_p}pasatiempo* + [categoría] [número]
+> ⚘ Elegir tu pasatiempo por categoría — el personalizado cuesta 1M de monedas.
 > *${_p}setpfp*
 > ⚘ Cambiar tu foto de perfil del bot.
 > *${_p}setprofile* + [cumpleaños/genero/descripcion] [valor]
@@ -490,6 +498,8 @@ let handler = async (m, { conn, usedPrefix: _p, args, sender }) => {
 > ⚘ Buscar y descargar un video de Xvideos.
 > *${_p}xnxx • ${_p}buscarxnxx* + [busqueda]
 > ⚘ Buscar en XNXX y descargar con ${_p}xnxxdl <número>.
+> *${_p}img • ${_p}gelbooru • ${_p}safebooru • ${_p}danbooru* + [tag]
+> ⚘ Imágenes por tag (safebooru siempre es contenido seguro).
 > *${_p}anal • ${_p}culiar* + <mencion>
 > ⚘ Hacer un anal.
 > *${_p}blowjob • ${_p}mamada • ${_p}bj* + <mencion>

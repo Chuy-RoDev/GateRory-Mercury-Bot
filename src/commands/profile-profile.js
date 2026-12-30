@@ -70,6 +70,8 @@ const premium = user.premium || global.prems.map(v => v.replace(/\D+/g, '') + '@
 const isLeft = premium ? (global.prems.includes(userId.split('@')[0]) ? 'Permanente' : (user.premiumTime ? await formatTime(user.premiumTime - Date.now()) : '—')) : '—'
 const favId = user.favorite
 const favLine = favId && global.db.data.characters?.[favId] ? `\n• ❀ Claim favorito » *${global.db.data.characters[favId].name || '???'}*` : ''
+// hobby (/hobby): línea solo si tiene uno puesto
+const hobbyLine = user.hobby?.texto ? `\n• ❀ Hobby » *${user.hobby.texto}*${user.hobby.custom ? ' _(personalizado)_' : ''}` : ''
 const ownedIDs = Object.entries(global.db.data.characters).filter(([, c]) => c.user === userId).map(([id]) => id)
 const haremCount = ownedIDs.length
 const haremValue = ownedIDs.reduce((acc, id) => {
@@ -120,7 +122,7 @@ ${textoMatrimonio}${textoPadres}${textoHijos}
 ✧ *ECONOMÍA Y HEREM*
 - ❀ Harem: *${haremCount}*
 - ✰ Valor Total: *${haremValue.toLocaleString()}*
-${favLine}• ❒ Monedas: *${total.toLocaleString()} ${global.currency || 'Coins'}*
+${favLine}${hobbyLine}• ❒ Monedas: *${total.toLocaleString()} ${global.currency || 'Coins'}*
 - ꕤ Comandos: *${user.commands || 0}*
 
 ꕤ Usa ${usedPrefix}profile para ver tu perfil.`
