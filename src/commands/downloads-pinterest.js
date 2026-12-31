@@ -3,19 +3,9 @@ import * as cheerio from 'cheerio' // FIX: cheerio 1.2 ya no tiene export defaul
 import { sticker } from '../../lib/sticker.js'
 import { ffmpeg } from '../../lib/converter.js'
 
-// ── Variedad REAL entre búsquedas (fix del owner: "busqué 8 veces y salieron
-// los mismos 10, ni una imagen diferente") ──
-// Medido contra la API real: para un mismo query el pool es FIJO (~16-18) y
-// el parámetro offset devuelve el MISMO conjunto reordenado (offset 16/32/48
-// → 0 ids nuevos). El sort(() => 0.5 - random) de antes ni siquiera barajaba
-// de verdad (sesgado, con listas cortas el orden apenas cambia). Lo que SÍ
-// trae imágenes nuevas son las VARIANTES del query: 'gatos' + 'gatito' +
-// 'gatos graciosos'... → 83 imágenes únicas en 8 búsquedas (vs 16 antes).
-// Ahora cada búsqueda del mismo tema:
-//  1) rota VARIANTES del query (singular/plural y palabras que suman contexto)
-//     — cada una golpea un pool distinto de Pinterest de verdad;
-//  2) mezcla con Fisher-Yates real;
-//  3) evita repetir imágenes ya MANDADAS de ese tema (memoria por query).
+// Para un mismo query Pinterest siempre devuelve el mismo pool: la variedad
+// real sale de las VARIANTES del query (singular/plural + palabras de
+// estilo), cada una abre un pool distinto, y las ya mandadas no se repiten.
 const variantesQuery = (q) => {
     const base = q.trim()
     const sinUltimaS = base.length > 3 && /s$/i.test(base) ? base.slice(0, -1) : base + 's'

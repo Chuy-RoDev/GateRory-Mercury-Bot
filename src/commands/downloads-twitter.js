@@ -1,11 +1,7 @@
 import axios from 'axios'
 
-// FIX (#7): el scraper anterior scraping savetwitter.net con axios/cheerio que
-// NUNCA se importaban (TypeError en el primer /twitter). Ahora se usa la API
-// pública y sin clave de FxTwitter (api.fxtwitter.com — esquema OpenAPI
-// verificado en vivo 2026-12-19: media.photos[].url / media.videos[].url +
-// duration) con fallback a vxtwitter. Ambas responden 200 en vivo; ya no se
-// depende del HTML de un scraper que cambia cada semana.
+// Vía api.fxtwitter.com con fallback a vxtwitter, sin depender del HTML de
+// un scraper.
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36'
 const TIMEOUT = 30000
 

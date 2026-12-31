@@ -5,14 +5,10 @@ import ffmpeg from 'fluent-ffmpeg'
 import fs from 'fs'
 import path from 'path'
 
-// ─────────────────────────────────────────────────────────────
-// DESCARGA DE YOUTUBE (reemplaza savenow/kazuma, muertos)
-//  1. InnerTube (API interna de YouTube, cliente ANDROID_VR) — sin terceros,
-//     devuelve el mp4 progressive 360p con audio (itag 18). El mp3 se extrae
-//     con ffmpeg de ese mismo mp4. Los enlaces googlevideo van ligados a la IP
-//     que los pidió, por eso se descarga en buffer desde el propio servidor.
-//  2. Cobalt (solo si se configura global.COBALT_API_KEY, opcional)
-// ─────────────────────────────────────────────────────────────
+// Descarga por InnerTube (API interna de YouTube, cliente ANDROID_VR): mp4
+// progressive 360p con audio, sin terceros. Los enlaces googlevideo van
+// ligados a la IP que los pidió, por eso se baja desde el propio server.
+// Respaldo: Cobalt, solo si hay API key configurada.
 
 const VRC = {
     client: { clientName: 'ANDROID_VR', clientVersion: '1.60.19', androidSdkVersion: 32, hl: 'es', osName: 'Android', osVersion: '12' },

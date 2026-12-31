@@ -1,15 +1,8 @@
 import fetch from 'node-fetch'
 import axios from 'axios'
 
-// ─────────────────────────────────────────────────────────────
-// CADENA DE APIs (fallback en orden, la primera que responda gana)
-//  1. FDL    (fdown.isuru.eu.org)  → SOLO Facebook (yt-dlp wrapper)
-//  2. Alyacore                    → Facebook + Instagram
-//  3. Cobalt (api.cobalt.tools)    → FB + IG, pero exige API key
-//     (configurable vía global.COBALT_API_KEY / global.COBALT_API_URL)
-// FIX (#36): VKR (vkrdownloader) fue ELIMINADO — sus 3 endpoints (org, vercel,
-// xyz) están muertos en vivo (2026-12-19); solo hacía perder 15s por intento.
-// ─────────────────────────────────────────────────────────────
+// Cadena de APIs (la primera que responda gana):
+//  1. FDL (solo Facebook)  2. Alyacore (FB + IG)  3. Cobalt (necesita API key)
 
 const FDL_API = 'https://fdown.isuru.eu.org/download'
 const COBALT_API = 'https://api.cobalt.tools/'
@@ -29,14 +22,9 @@ async function resolverUrl(link) {
     return link
 }
 
-// ── API 1: FDL ────────────────────────────────────────────────
-// POST JSON {url, quality?} → { status:'success', video_info:{title,thumbnail,uploader,...},
-//                               download_url, available_formats:[{quality,format_id,ext,url}] }
-// OJO: los formatos de alta calidad de FB tienen format_id terminado en "v"
-// (video SIN audio). Solo aceptamos formatos progressive (con audio) y mp4.
-// El default trae progressive 720p; con rebajar=true se pide quality:'worst'
-// → progressive 360p con audio (la única opción menor; el string '360p'
-//   explícito está roto en el server, 'worst' es lo que funciona).
+// FDL: POST {url, quality?} → download_url + available_formats. Los format_id
+// terminados en "v" son video SIN audio → solo valen los progressive mp4.
+// Con rebajar se pide 'worst' (el '360p' explícito está roto en el server).
 async function apiFDL(url, rebajar = false) {
     const body = { url }
     if (rebajar) body.quality = 'worst'

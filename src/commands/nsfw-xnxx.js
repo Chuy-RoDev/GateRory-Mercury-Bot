@@ -3,25 +3,8 @@ import * as cheerio from 'cheerio'
 import fs from 'fs'
 import path from 'path'
 
-// /xnxx · /buscarxnxx — buscador de XNXX (scrape del HTML, sin API oficial).
-// /xnxxdl <número> — descarga el resultado <número> de la última búsqueda de
-// ESTE usuario en ESTE chat (caché en memoria, 30 min).
-// Patrón adaptado de Megumin-Bot-MD (cmds/nsfw/xnxx.ts): scrape de
-// xnxx.com/search/<q>/<página> y extracción de las URLs del player desde el
-// script html5player (setVideoUrlLow/High).
-//
-// FIX (bug del dueño: "hace las búsquedas pero no hace las descargas"):
-//   1. El `timeout` de las peticiones era la opción de node-fetch v2 — aquí hay
-//      v3, que la IGNORA en silencio: una conexión lenta o colgada del CDN dejaba
-//      el 🕒 para siempre sin error ni video. Ahora: AbortController + watchdog
-//      de INACTIVIDAD (aborta si pasan 45s sin llegar datos, no importa cuánto
-//      tarde el total mientras haya flujo).
-//   2. El mp4 se bufferizaba ENTERO en RAM (40-100MB en Termux = muerte). Ahora
-//      se baja en STREAMING a un archivo temporal y se manda como documento
-//      desde el archivo (Baileys lo lee por su cuenta); el tmp se borra al final.
-//   3. Antes de bajar: HEAD de las dos calidades — se manda la ALTA si cabe en
-//      el tope, si no la MEDIA, y si ni la media cabe, error honesto con el
-//      peso para que elija otro video en vez de un silencio eterno.
+// /xnxx — buscador. /xnxxdl <número> — baja el resultado N de la última
+// búsqueda de este usuario en este chat (caché en memoria, 30 min).
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36' }
 const ITEMS = 10
 const CACHE_MS = 30 * 60 * 1000
@@ -60,16 +43,9 @@ const buscarXnxx = async (query, pagina = 1) => {
     return resultados.slice(0, ITEMS)
 }
 
-// Pipeline puro de extracción (exportado para tests): 3 CAPAS sobre el HTML,
-// la primera que traiga mp4 gana.
-// CAPA 1 — el player clásico, buscado en TODA la página (el script
-// "#video-player-bg > script:nth-child(6)" se mueve cuando xnxx suma/quita
-// scripts y las comillas dobles también existen) + des-escape de las URLs
-// que xnxx a veces manda con \u002F o \/ en vez de /.
-// CAPA 2 — JSON-LD: el bloque schema.org de la página trae "contentUrl" con el
-// mp4 (la calidad alta). Es INDEPENDIENTE del player: sobrevive aunque el
-// html5player cambie de formato, se mueva de script o directamente no cargue.
-// CAPA 3 — última red: cualquier mp4 del CDN de xnxx que aparezca en el HTML.
+// Extracción del mp4 en 3 capas, la primera que consiga una gana: el player
+// clásico (setVideoUrlLow/High buscado en todo el HTML), el JSON-LD
+// (contentUrl) y cualquier mp4 del cdn de xnxx.
 export const extraerDe = (html) => {
     const desescapar = (s) => s.replace(/\\u002F/gi, '/').replace(/\\\//g, '/').replace(/\\'/g, "'")
     const capa = (re) => {
@@ -87,9 +63,8 @@ export const extraerDe = (html) => {
     return { low, high, portada }
 }
 
-// Detector de páginas trampa (exportado para tests): HTTP 200 que NO es el
-// video. Verificación anti-bot de Cloudflare, interstitial regional o página
-// de video borrado servida con 200. Devuelve la causa o null si la página parece sana.
+// Páginas trampa: HTTP 200 que NO es el video (anti-bot, video borrado).
+// Devuelve la causa o null si la página parece sana.
 export const detectarTrampa = (html) => {
     if (/just a moment|cf-chl|cf-browser-verification|challenge-platform|attention required/i.test(html)) {
         return 'xnxx puso una verificación anti-bot en el camino (IP marcada) — espera un rato y prueba de nuevo'

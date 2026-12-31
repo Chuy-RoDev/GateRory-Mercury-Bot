@@ -1,14 +1,7 @@
-// ── /hobby — pasatiempos por CATEGORÍA + uno personalizado por 1M de monedas ──
-// Petición del dueño (spec exacta): "Que se puedan elegir los de x categoria,
-// y pa poder colocar uno personalizado 1m de monedas".
-//   /hobby                 → tu hobby actual + menú de categorías
-//   /hobby <categoría>     → hobbies de esa categoría, numerados
-//   /hobby <cat> <n|nombre>→ se pone ese hobby (GRATIS, cambiar las veces que sea)
-//   /hobby <nombre>        → busca el hobby por nombre en todas las categorías
-//   /hobby personalizado <texto> → hobby único tuyo — cuesta 1,000,000 monedas
-//   /hobby quitar          → se limpia el hobby
-// El hobby se guarda en user.hobby = { texto, cat, custom } y se muestra en el
-// /profile. Las categorías son fijas (curadas a mano, sin emojis raros).
+// /hobby — hobbies por categoría y uno personalizado por 1M de monedas.
+// /hobby <cat> <n|nombre> se pone el que sea (gratis las veces que sea),
+// /hobby personalizado <texto> cuesta 1M, /hobby quitar lo limpia.
+// Se guarda en user.hobby y se ve en el /profile.
 let handler = async (m, { conn, usedPrefix, command, args, text }) => {
     const ctxErr = (global.rcanalx || {})
     const ctxWarn = (global.rcanalw || {})

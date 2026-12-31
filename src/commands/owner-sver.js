@@ -1,9 +1,5 @@
-// /sver · /vers — diagnóstico del sistema de stickers con sonido: qué código
-// está CORRIENDO de verdad (no el del disco), si el archivo cambió después de
-// que el proceso arrancó (código viejo en memoria tras /update sin reinicio),
-// versión de baileys, protococktail, si el proto conoce el campo 134 y si
-// ffmpeg responde. Así el owner ve desde el chat si el server cargó el código
-// nuevo sin abrir consola.
+// /sver — diagnóstico del sticker con sonido: qué código corre de verdad
+// (memoria vs disco), baileys, proto campo 134 y ffmpeg.
 import fs from 'fs'
 import { execSync } from 'child_process'
 import { protoSabeAudioSticker, VERSION_STICKER, diagnosticoFfmpeg } from '../../lib/sticker.js'

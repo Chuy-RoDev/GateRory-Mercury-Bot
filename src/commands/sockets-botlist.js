@@ -1,14 +1,8 @@
 import ws from "ws"
 
-// FIX (bug del dueño): "/bots no saca el subbot, solo sale principal 1".
-// Causas reales:
-//   1. El matching era por JID EXACTO contra participantes que en grupos LID
-//      llegan como @lid — el PN del sub jamás matcheaba (y el jid del
-//      principal traía el sufijo de dispositivo ":5", tampoco matcheaba).
-//   2. El filtro de vivos usaba readyState !== CLOSED, que deja pasar sockets
-//      en CLOSING (medio muertos).
-// Ahora todo se compara por DÍGITOS contra TODOS los formatos de cada bot
-// (pn, lid, id con :device) y de cada participante (id/jid/pn/lid).
+// Comparación por DÍGITOS contra todos los formatos de cada bot (pn, lid, id
+// con :device) y de cada participante — el JID exacto nunca matchea en grupos
+// LID, y los vivos son ws ABIERTO o conectando.
 
 const digitosDe = (v) => {
     const s = Array.isArray(v) ? String(v[0] ?? '') : String(v ?? '')

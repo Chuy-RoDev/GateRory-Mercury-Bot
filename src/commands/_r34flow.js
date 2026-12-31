@@ -1,15 +1,10 @@
-// _r34flow.js — RUTA 1 de las respuestas del flujo /r34 (respuestas sueltas
-// SIN comando: "1", "videos", listas pegadas, "cola estado"...). TODA la
-// lógica vive en manejarRespuesta() de lib/r34flow.js — este archivo solo la
-// invoca. La RUTA 2 (/r34 <respuesta>, en nsfw-rule34.js) pasa por el mismo
-// camino que el comando, y funciona aunque este módulo before no se llegue a
-// ejecutar. Nunca devuelve true: no corta el procesamiento de otros plugins.
+// Respuestas sueltas del flujo /r34 (números, "videos", listas pegadas, "cola
+// estado"): toda la lógica vive en manejarRespuesta() de lib/r34flow.js.
+// Nunca corta el procesamiento de otros plugins.
 import { manejarRespuesta } from '../../lib/r34flow.js'
 
-// En modo self el bot se lee a sí mismo: cada texto que él manda queda MARCADO
-// (por id) y aquí se descarta — procesarlo como si fuera del dueño hace un
-// bucle infinito. La marca vive en el conn, así que cubre TODO lo que el bot
-// envía (respuestas de plugins, medios de la cola, etc.).
+// En modo self el bot se lee a sí mismo: todo lo que él envía queda marcado
+// por id y aquí se descarta, para no hacer un bucle infinito.
 const marcarConector = (conn) => {
     if (!conn || conn.__r34marcado) return
     conn.__r34marcado = true

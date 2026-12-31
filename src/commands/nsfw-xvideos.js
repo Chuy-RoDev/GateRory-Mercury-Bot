@@ -2,12 +2,9 @@ import fetch from 'node-fetch'
 import axios from 'axios'
 import * as cheerio from 'cheerio' // FIX: cheerio 1.2 ya no tiene export default en ESM (solo { load })
 
-// [ CONFIG DEL LOTE ACUMULATIVO ]
-// El usuario responde con números (1, 3, 5...) y las elecciones se acumulan.
-// El lote se envía cuando: elige MAX_VIDEOS, pasan IDLE_MS sin elegir más,
-// o se agota TOTAL_MS desde la búsqueda. Descarga en paralelo y manda:
-// 1 video  → mensaje normal de video
-// 2 o más  → álbum nativo de WhatsApp (mismo método que /pin, sendSylphy)
+// El lote acumulativo: se responde con números, se acumulan y se envían al
+// llegar MAX_VIDEOS, tras IDLE_MS sin elegir o TOTAL_MS desde la búsqueda.
+// 2 o más van como álbum nativo (sendSylphy, mismo que /pin).
 const MAX_VIDEOS = 5
 const IDLE_MS = 20_000
 const TOTAL_MS = 180_000

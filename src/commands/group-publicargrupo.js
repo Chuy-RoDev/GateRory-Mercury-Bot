@@ -1,16 +1,9 @@
 import fetch from 'node-fetch'
 
-// ── PUBLICAR GRUPO EN gruposwats.com — ASISTENTE POR PASOS ───────────────────
-// /publicar arranca un asistente conversacional: el bot pregunta un dato por
-// mensaje y el usuario RESPONDE CITANDO cada pregunta (mismo patrón que
-// /xvideos con los números). Al final muestra el resumen de cómo quedará la
-// publicación, permite corregir/cancelar, y al confirmar envía el alta al
-// sitio y devuelve el enlace de verificación.
-//
-// LÍMITE HONESTO: el paso final de gruposwats.com usa Cloudflare Turnstile
-// (captcha humano), así que la publicación NO puede ser 100% automática; el
-// bot hace TODO lo demás y entrega el enlace listo para ese último toque.
-// ──────────────────────────────────────────────────────────────────────────────
+// Asistente por pasos para publicar el grupo en gruposwats.com: el bot
+// pregunta un dato por mensaje y se responde CITANDO cada pregunta. El paso
+// final del sitio usa Turnstile (captcha humano), así que la publicación no
+// puede ser 100% automática: el bot entrega el enlace para ese último toque.
 
 const SITE = global.gruposwatsBaseUrl || 'https://www.gruposwats.com'
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'

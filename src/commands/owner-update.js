@@ -1,7 +1,5 @@
-// /update · /fix · /actualizar · /up — UNIFICADO (antes había dos plugins que
-// peleaban por /update). Combina: git stash pull pop con reinicio de pm2
-// (de _update.js) + reporte detallado de archivos y detección de conflictos
-// locales (de owner-update.js). Solo Real Owners.
+// /update — git pull --autostash, reporte de archivos, npm install si cambió
+// el package.json y reinicio de pm2. Solo Real Owners.
 import { exec, execSync } from 'child_process'
 
 var handler = async (m, { conn, text, isROwner }) => {
@@ -9,24 +7,15 @@ var handler = async (m, { conn, text, isROwner }) => {
 
     try {
         await conn.reply(m.chat, `ꕤ Buscando actualizaciones...`, m)
-        // FIX (árbol limpio): la cadena vieja 'git stash && git pull && git stash pop'
-        // se caía SIEMPRE que no había cambios locales — git stash no crea nada
-        // ("No local changes to save") y el pop moría con "No stash entries found",
-        // o sea que el /update se reportaba como ERROR aunque el pull SÍ jaló bien.
-        // git pull --autostash hace el mismo baile nativamente y le da igual si hay
-        // o no cambios locales. Verificado en sandbox: limpio → exit 0, sucio →
-        // fast-forward + el cambio local se restaura intacto.
+        // --autostash hace solo el stash/pull/pop y no muere con el árbol limpio
         const stdout = execSync('git pull --autostash origin main', { stdio: 'pipe' }).toString().trim()
 
         if (stdout.includes('Already up to date')) {
             return conn.reply(m.chat, 'ꕤ El bot ya está en su versión más reciente.', m)
         }
 
-        // FIX (trampa del autostash): si tus cambios locales chocan con lo que trajo
-        // el pull, git sale con exit 0 PERO deja el working tree con marcadores de
-        // conflicto (UU) y los cambios guardados en el stash — si no se detecta, el
-        // bot acabaría reiniciando código a medio fusionar y no arranca. Detectado
-        // y reportado ANTES de tocar pm2.
+        // Con autostash un conflicto sale exit 0 pero deja el árbol con
+        // marcadores UU: se detecta ANTES de reiniciar pm2.
         const statusPost = execSync('git status --porcelain', { stdio: 'pipe' }).toString()
         const hayConflicto = stdout.includes('resulted in conflicts') || /^(UU|AA|DD|AU|UA|DU|UD)/m.test(statusPost)
         if (hayConflicto) {

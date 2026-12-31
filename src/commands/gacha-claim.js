@@ -21,20 +21,8 @@ function getCharacterById(characterId, charactersData) {
         .find(character => String(character.id) === String(characterId));
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// NOTA PARA EL COMANDO DE ROLL (rw):
-// pendingClaims ahora usa el messageId del roll como clave.
-// Al guardar un pending claim en el roll, usa esta estructura:
-//
-//   const sentMsg = await conn.sendMessage(...)
-//   const msgId = sentMsg?.key?.id || Date.now().toString()
-//   chatData.pendingClaims[msgId] = {
-//       id: characterId,
-//       rollerId: m.sender,
-//       expiresAt: Date.now() + 5 * 60 * 1000,       // 5 min para reclamar
-//       protectedUntil: Date.now() + 30 * 1000,       // 30s de protección del roller
-//   }
-// ─────────────────────────────────────────────────────────────────────────────
+// Contrato con el /rw (roll): pendingClaims usa el messageId del roll como
+// clave → { id, rollerId, expiresAt: 5 min, protectedUntil: 30s }.
 
 let handler = async (m, { conn, usedPrefix, command }) => {
     const ctxErr  = (global.rcanalx || {});

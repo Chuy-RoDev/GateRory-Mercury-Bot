@@ -1,17 +1,7 @@
-// /r34 — REHECHO DESDE 0 (v2). La idea del dueño:
-//   · /r34 <tag>            → SIEMPRE se muestra la lista de tags y él elige el
-//                             correcto; después pregunta ¿videos, imágenes o mixto?
-//   · /r34 <tag> video [N]  → elige el tag y sale VIDEOS (máx 50; aliases r34vid/rule34vid/rulevid)
-//   · /r34 <tag> imagen [N] → elige el tag y sale IMÁGENES (máx 50)
-//   · /r34 <tag> mix [N]    → elige el tag y sale MIXTO (máx 25 de cada)
-//   · ANTI-IA               → nada de resultados hechos/tocados por IA
-//   · EN PRIVADO            → el proceso corre completo ANTES de enviar y al
-//                             final eliges a qué grupo mandarlo (0 = este chat)
-//   · /r34 cola cancelar|estado|seguir → control de la cola también con prefijo
-//   · RESPUESTAS con DOS rutas que comparten el motor manejarRespuesta():
-//       RUTA 1: número/respuesta suelta (atendida por _r34flow.js, before)
-//       RUTA 2: */r34 <respuesta>* — ESTE archivo (pasa por el mismo camino que
-//               el comando, funciona aunque el before no se llegue a ejecutar)
+// /r34 — /r34 <tag> muestra la lista de tags y eliges, luego el formato:
+// video|imagen (máx 50) o mixto (25 y 25). /r34 lista → wizard por
+// personajes. En privado el grupo se elige al final. Las respuestas del
+// flujo entran por _r34flow.js (sueltas) o por aquí (con prefijo).
 import {
     fetchPosts, suggestTags, resolverTag, setSesion, delSesionFlexible,
     getSesionFlexible, manejarRespuesta, esTagProhibido, conConteosHonestos, contarPosts,
@@ -122,12 +112,9 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
             return m.reply(`ꕤ *No.* *"${cleanTag}"* está bloqueado — contenido de menores, asqueroso (pedos/escatal) o prohibido no lo toco ni por error.\n> Este filtro NO se apaga: vale para el comando, la lista, la cola y el autocomplete.`)
         }
 
-        // ── DIRECTOS: /r34 tag video|imagen|mix [N] (o /r34vid tag) ──
-        // Regla del dueño: el tag SIEMPRE se muestra y él elige el correcto —
-        // aunque el nombre tal cual exista (✦). El formato pedido se recuerda
-        // (formatoDirecto) y al elegir el tag se manda con él, sin volver a
-        // preguntar. Si el tag elegido no tiene nada de ese tipo, el motor cae
-        // al menú de formato en vez de matar la búsqueda.
+        // ── DIRECTOS: /r34 tag video|imagen|mix [N] — el tag SIEMPRE se
+        // muestra para elegir; el formato se recuerda y al elegir tag se manda
+        // sin volver a preguntar. Si no hay de ese tipo cae al menú de formato.
         if (pideVideo || pideImagen || pideMixto) {
             const tipo = pideVideo ? 'video' : pideImagen ? 'imagen' : 'mixto'
             const tope = CAPS[tipo]
@@ -154,12 +141,8 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
             return m.reply(textoTags(cleanTag, candidatos, `ꕤ ¿Cuál es el tag correcto de *${cleanTag}*?\n> Al elegirlo lo mando como *${tipo}${pideN}*\n\n`))
         }
 
-        // ── DEFAULT (la idea del dueño): /r34 tag → pregunta el formato ──
-        // AUTORESOLVE: prueba el tag tal cual y si no da nada busca el tag REAL
-        // del personaje vía autocomplete. Regla del dueño: el tag SIEMPRE se
-        // muestra y él elige — aunque el nombre tal cual exista. El resuelto va
-        // de #1 (✦ si es el directo) y detrás los parecidos; SOLO con un único
-        // candidato se pasa directo al menú de formato (no hay nada que elegir).
+        // ── DEFAULT: /r34 tag → resuelve el tag real y SIEMPRE se muestra para
+        // elegir; solo con un único candidato se pasa directo al formato.
         const resuelto = await resolverTag(cleanTag)
         if (!resuelto) {
             await m.react('❌')

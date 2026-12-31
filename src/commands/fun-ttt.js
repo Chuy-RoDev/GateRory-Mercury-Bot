@@ -1,11 +1,6 @@
-// ── /ttt (Gato / Tic-Tac-Toe) — adaptado de Megumin-Bot-MD (cmds/economy/ttt.ts) ──
-// Reto: /ttt @usuario (o solo /ttt contra el bot). Se juega mandando el
-// NÚMERO de casilla (1-9) y el tablero se EDITA en vivo.
-//   1 | 2 | 3
-//   4 | 5 | 6
-//   7 | 8 | 9
-// Bot con minimax completo (3x3: juego perfecto — si no pierdes, empatas).
-// Premio: +2000 monedas al ganador, -500 al perdedor (vs bot solo arriesgas tú).
+// /ttt — Gato. Reto: /ttt @usuario (o solo /ttt contra el bot). Se juega
+// mandando el número de casilla (1-9) y el tablero se edita en vivo.
+// Bot con minimax (juego perfecto). Premio +2000, castigo -500.
 const MARCAS = { p1: '❌', p2: '⭕', bot: '⭕' }
 const VACIO = '➖'
 const LINEAS = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]

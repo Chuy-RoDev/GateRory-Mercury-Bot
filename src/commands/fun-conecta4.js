@@ -1,9 +1,6 @@
-// ── /c4 (Conecta 4) — adaptado de Megumin-Bot-MD (cmds/economy/conecta4.ts + conecta4-2.ts) ──
-// Reto: /c4 @usuario (o solo /c4 para jugar contra el bot).
-// Se juega mandando el NÚMERO de columna (1-7); el tablero se EDITA en vivo.
-// Bot con minimax (profundidad 5, poda alfa-beta) — no es fácil de ganar.
-// Premio: +3000 monedas al ganador; -1000 al perdedor (contra el bot solo
-// arriesgas tú). Empate: nada. Cooldown de 10 min por jugador.
+// /c4 — Conecta 4. Reto: /c4 @usuario (o solo /c4 contra el bot). Se juega
+// mandando el número de columna (1-7). Bot con minimax, no es fácil de ganar.
+// Premio +3000, castigo -1000 (vs bot solo arriesgas tú), cooldown 10 min.
 const ROWS = 6
 const COLS = 7
 const NUM_EMOJI = ['0️⃣', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣']

@@ -1,9 +1,6 @@
-// /s · /sticker · /stiker — UNIFICADO (todos los modos viven aquí y comparten
-// el mismo flujo: descarga → detecta modo → lib/sticker.js → envío). Los modos
-// con audio (/s, /saudio, /sfull, /shd, /smax) comparten la escalera del motor
-// y solo cambian sus constantes (techo de segundos, piso de fps, resoluciones).
-// Combina: marca personalizada con • o |, soporte de URLs, alias 'stiker',
-// ruta rápida webp con addExif y reacciones.
+// /s y familia — todos los modos comparten el flujo: descarga → detecta modo
+// → lib/sticker.js → envío. Los con audio solo cambian sus constantes
+// (techo de segundos, piso de fps, resoluciones).
 import { sticker, addExif, stickerConAudio, stickerConAudioCompleto, stickerConAudioMax, stickerMaxMudo, stickerMaxEstatico, videoTieneAudio, enviarStickerConAudio, diagnosticoFfmpeg } from '../../lib/sticker.js'
 import uploadFile from '../../lib/uploadFile.js'
 import uploadImage from '../../lib/uploadImage.js'
@@ -29,12 +26,10 @@ let handler = async (m, { conn, args, command }) => {
     const mudoPedido = QUIERE_MUDO.test(txt)
     const txtLimpio = txt.replace(QUIERE_SONIDO, ' ').replace(QUIERE_MUDO, ' ').replace(/\s+/g, ' ').trim()
 
-    // ── modos del sticker con sonido: /sfull aplica su escalera del spec del
-    // dueño (30s COMPLETOS, la q lo máximo que baja es a 70, fps como mínimo 48,
-    // resolución a 128 y, si NI CON ESO, último recurso: fps 40 y se envía como
-    // quedó); /s, /saudio y /shd comparten la lógica premium (fps NATIVOS sin
-    // tocar, calidad hasta 80, resolución hasta 256). El dispatcher ya normaliza
-    // el comando a minúsculas — /StickerFull funciona.
+    // ── /sfull: 30s completos con su escalera (q mínimo 70, fps mínimo 48,
+    // resolución hasta 128, último recurso fps 40 y se envía como quedó).
+    // /s /saudio /shd: fps nativos, calidad hasta 80, resolución hasta 256.
+    // El dispatcher ya normaliza el comando a minúsculas — /StickerFull funciona.
     const cmdNombre = (command || '').toLowerCase()
     const modoFull = cmdNombre === 'sfull' || cmdNombre === 'stickerfull'
     // /smax — máxima calidad (spec del owner): la calidad y la resolución JAMÁS
@@ -44,10 +39,8 @@ let handler = async (m, { conn, args, command }) => {
 
     try {
         let q = m.quoted ? m.quoted : m
-        // FIX (sticker citado con sonido): Baileys 7.1.0 no des-envuelve
-        // audioStickerMessage al citar (no lo conoce su extractMessageContent),
-        // así que un sticker CON sonido citado llegaba como tipo desconocido →
-        // caía al mensaje de uso. Se des-envuelve a mano y se conserva su audio
+        // Sticker citado con sonido: Baileys 7.1.0 no des-envuelve
+        // audioStickerMessage al citar → se hace a mano y se conserva su audio
         // interno para re-enviarlo con el nuevo pack/autor.
         let audioInterno = null
         const msgCrudo = q?.msg || q

@@ -1,15 +1,9 @@
 import fetch from 'node-fetch'
 import { esTagProhibido } from '../../lib/r34flow.js'
 
-// ── /img — buscador de imágenes por tag (adaptado de Megumin-Bot-MD, cmds/nsfw/img.ts) ──
-// Fuentes: gelbooru (con la API key del merge de Megumin) → safebooru → danbooru
-// (danbooru suele bloquear datacenters con HTML: se detecta y se salta solo).
-//   /img <tags>          → fuente principal con respaldo (respeta el NSFW del grupo)
-//   /gelbooru|/gbooru    → directo a gelbooru
-//   /safebooru|/sbooru   → SOLO contenido seguro (safebooru + rating:general)
-//   /danbooru|/dbooru    → directo a danbooru
-// En grupos con NSFW apagado, /img solo trae contenido seguro (rating:general).
-// Tags de menores/ascos/prohibidos: mismo bloqueo duro que el /r34.
+// /img <tags> → gelbooru con respaldo en safebooru y danbooru (que suele
+// bloquear datacenters y se salta solo). Directos: /gbooru /sbooru /dbooru.
+// En grupos sin NSFW solo trae contenido seguro. Tags prohibidos: igual que /r34.
 const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36' }
 const GELBOORU_KEY = 'f965be362e70972902e69652a472b8b2df2c5d876cee2dc9aebc7d5935d128db98e9f30ea4f1a7d497e762f8a82f132da65bc4e56b6add0f6283eb9b16974a1a'
 const GELBOORU_USER = '1862243'

@@ -44,12 +44,8 @@ function msToTime(duration) {
     return `${minutes}m y ${seconds}s`
 }
 
-// Resuelve el número REAL del remitente (solo dígitos) para el pareo.
-// FIX (bug del owner del /code): antes, en un chat privado el groupMetadata
-// fallaba y se devolvía el JID @lid crudo; con 15-16 dígitos el flujo caía a un
-// NÚMERO HARDCODED — el código se pedía para otra línea y el teléfono del
-// usuario decía "no se pudo vincular". Ahora: si el número real no se puede
-// resolver se devuelve '' y el usuario manda /code <su número>.
+// Resuelve el número REAL del remitente para el pareo; si no se puede
+// resolver devuelve '' y el usuario manda /code <su número>.
 async function resolverNumeroReal(conn, chat, sender) {
     if (!sender) return ''
     if (!sender.includes('@lid')) return sender.split('@')[0].replace(/[^0-9]/g, '')
@@ -71,23 +67,14 @@ async function resolverNumeroReal(conn, chat, sender) {
 // teléfono real: 8 a 15 dígitos (E.164 sin el +)
 const esTelefonoValido = (n) => /^[0-9]{8,15}$/.test(n || '')
 
-// ── FIX (bug REAL de Baileys 7.1.0, corregido oficialmente en dic 2026 — PR
-// WhiskeySockets/Baileys#3129): al pedir el código de 8 dígitos, Baileys manda
-// companion_platform_display = "Chrome (Ubuntu)" (browser tal cual) y WhatsApp
-// ahora responde BAD-REQUEST a ese pareo: el código sale, se ve bonito… y el
-// teléfono dice "no se pudo vincular" al meterlo. El fix oficial: en el IQ del
-// pareo solo se aceptan Chrome/Edge/Firefox/IE/Opera/Safari como navegador y
-// 'Mac OS'/'Windows'/'Ubuntu' como SO. Bajamos el socket del sub-bot con
-// browser ['Mac OS', 'Chrome'] — el mismo que el fix oficial usa de respaldo
-// y que su autor confirmó que SÍ vincula. El nombre del dispositivo vinculado
-// se mantiene por fuera (sock.user.name lo reporta WhatsApp, no el browser).
+// Baileys 7.1.0 mandaba companion_platform_display = "Chrome (Ubuntu)" y
+// WhatsApp responde BAD-REQUEST a ese pareo (fix oficial PR #3129): solo
+// acepta Mac OS/Windows/Ubuntu + Chrome/Edge/Firefox/IE/Opera/Safari. Por eso
+// el socket baja con browser ['Mac OS', 'Chrome'].
 
-// FIX (bug del owner del /code): cuando requestPairingCode fallaba (red del server,
-// WhatsApp rechazando el websocket — el clásico "conexión rechazada"), el catch solo
-// logueaba a consola y reseteaba flags: el usuario se quedaba ESPERANDO un código que
-// nunca llegaba, sin aviso. Ahora se reintenta 3 veces (el pareo a 2.5s de abrir el
-// socket suele chocar con el handshake a medio terminar) y si ni así, se le dice AL
-// CHAT qué pasó y cómo reintentar. pausaMs es inyectable para el test.
+// requestPairingCode con 3 reintentos (el pareo a 2.5s del open suele chocar
+// con el handshake) y aviso al chat si ni así sale. pausaMs inyectable para
+// tests.
 export async function pedirPareoConReintentos(sock, userId, ctx = {}) {
     const { m, conn, usedPrefix = '.', pausaMs = 4000, intentosMax = 3 } = ctx
     let ultimoError = null
@@ -189,16 +176,10 @@ export async function roryJadiBot(options) {
     }
 
     let { state, saveCreds } = await useMultiFileAuthState(sessionPath)
-    // FIX (bug del owner): una sesión vieja YA REGISTRADA no recibe qr ni puede
-    // generar código nuevo — el /code se quedaba callado o pareaba mal. En modo
-    // código se limpia y se arranca de cero.
-    // PERO solo cuando la llamada viene del COMANDO (fromCommand): tras un
-    // pareo EXITOSO WhatsApp pide reiniciar (cierre 515) y esta misma función
-    // se re-invoca con command:'code' por la reconexión — borrar ahí la sesión
-    // mataba el vínculo RECÍEN hecho y el teléfono quedaba desvinculado en
-    // segundos (el usuario lo veía como "no se pudo vincular" y volvía a
-    // empezar: bucle infinito de códigos). Una sesión registrada que llega
-    // por reconexión se conecta normal, sin tocar nada.
+    // Sesión vieja registrada: en modo código se limpia para parear de cero,
+    // pero SOLO si la llamada viene del comando — tras vincular, WhatsApp pide
+    // reinicio (cierre 515) y esta función se re-invoca: borrar ahí la sesión
+    // mataría el vínculo recién hecho.
     if (mcode && fromCommand && !options.__reconexion && state.creds?.registered) {
         try { fs.rmSync(sessionPath, { recursive: true, force: true }) } catch { }
         ;({ state, saveCreds } = await useMultiFileAuthState(sessionPath))
@@ -220,9 +201,8 @@ export async function roryJadiBot(options) {
             creds: state.creds,
             keys: makeCacheableSignalKeyStore(state.keys, pino({ level: 'silent' }))
         },
-        // FIX ("no deja vincular"): 'Ubuntu Chrome' caía en el bad-request del
-        // companion_platform_display (ver nota de arriba). 'Mac OS' + 'Chrome'
-        // es la combinación canónica que WhatsApp sí acepta para el pareo.
+        // 'Mac OS' + 'Chrome' por el bad-request del companion_platform_display
+        // (ver nota de arriba).
         browser: ['Mac OS', 'Chrome', '131.0.0.0'],
         version,
         markOnlineOnConnect: false,
@@ -278,15 +258,8 @@ export async function roryJadiBot(options) {
 
         if (connection === 'open') {
             sock.isInit = true
-            // FIX (petición del dueño): marca de tiempo de CUÁNDO quedó abierta
-            // ESTA sesión. Al reconectarse/re-entrar, WhatsApp entrega de golpe
-            // todo lo enviado mientras el sub estaba fuera — el filtro viejo
-            // (startTime, fijado cuando arranca roryJadiBot) dejaba pasar lo
-            // enviado durante la ventana de conexión y el sub contestaba papelas
-            // viejas saturando la consola. Ahora el corte es EXACTAMENTE el
-            // momento en que la sesión quedó abierta (con 3s de gracia por el
-            // desfaze de reloj): lo anterior se ignora y se responde solo lo
-            // que llega con la sesión ya abierta.
+            // El corte de mensajes viejos es el momento EXACTO en que esta
+            // sesión quedó abierta (3s de gracia): lo anterior se ignora.
             sock.__abiertaEn = Date.now()
             const subUserJid = sock.user?.id?.split(':')[0] || userId
             const botName = sock.user?.name || sock.user?.verifiedName || 'Bot'
