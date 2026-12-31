@@ -3,14 +3,21 @@ import * as cheerio from 'cheerio'
 import fs from 'fs'
 import path from 'path'
 
-// /xnxx — buscador. /xnxxdl <número> — baja el resultado N de la última
-// búsqueda de este usuario en este chat (caché en memoria, 30 min).
+// /xnxx busca, /xnxxdl <n> baja ese resultado de la lista (caché 30 min)
 const HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36' }
 const ITEMS = 10
 const CACHE_MS = 30 * 60 * 1000
-const TOPE_BYTES = 150 * 1024 * 1024   // tope duro de descarga (150 MB)
+const TOPE_VIDEO = 64 * 1024 * 1024    // arriba de esto whatsapp ya no lo sube como video
+const TOPE_BYTES = 150 * 1024 * 1024   // tope duro (hasta de documento)
 const INACTIVIDAD_MS = 45_000          // sin datos durante 45s → abort
 const mb = (b) => (b / 1048576).toFixed(1)
+
+const avisoLimite = (peso) =>
+    `╭─「 ⚠️ 𝗟í𝗺𝗶𝘁𝗲 」\n` +
+    `│\n` +
+    `│ ✦ El video pesa *${peso} MB*, muy grande hasta de documento.\n` +
+    `│ ✦ Tope: *150 MB* — elige otro más corto de la lista.\n` +
+    `╰─────────────────`
 
 const buscarXnxx = async (query, pagina = 1) => {
     const ruta = pagina > 1 ? `/${pagina}` : ''
@@ -43,9 +50,7 @@ const buscarXnxx = async (query, pagina = 1) => {
     return resultados.slice(0, ITEMS)
 }
 
-// Extracción del mp4 en 3 capas, la primera que consiga una gana: el player
-// clásico (setVideoUrlLow/High buscado en todo el HTML), el JSON-LD
-// (contentUrl) y cualquier mp4 del cdn de xnxx.
+// extracción en 3 capas: player clásico, JSON-LD y cdn — la primera que pega gana
 export const extraerDe = (html) => {
     const desescapar = (s) => s.replace(/\\u002F/gi, '/').replace(/\\\//g, '/').replace(/\\'/g, "'")
     const capa = (re) => {
@@ -63,8 +68,7 @@ export const extraerDe = (html) => {
     return { low, high, portada }
 }
 
-// Páginas trampa: HTTP 200 que NO es el video (anti-bot, video borrado).
-// Devuelve la causa o null si la página parece sana.
+// páginas trampa: HTTP 200 que no es el video (anti-bot o video borrado)
 export const detectarTrampa = (html) => {
     if (/just a moment|cf-chl|cf-browser-verification|challenge-platform|attention required/i.test(html)) {
         return 'xnxx puso una verificación anti-bot en el camino (IP marcada) — espera un rato y prueba de nuevo'
@@ -84,18 +88,11 @@ const descargarXnxx = async (url) => {
     }
     const html = await res.text()
 
-    // FIX (bug del dueño: "no pude extraer el mp4 (cambió el player?)"): el error
-    // viejo mentía — de mi lado el player SIGUE igual, así que lo que llega a otro
-    // IP/rideo es otra cosa con HTTP 200: página de verificación anti-bot, variante
-    // regional o un interstitial. Detección de páginas trampa ANTES de extraer,
-    // con la causa de verdad en el mensaje.
     const trampa = detectarTrampa(html)
     if (trampa) throw new Error(trampa)
 
     const { low, high, portada } = extraerDe(html)
     if (!low && !high) {
-        // Error con DIAGNÓSTICO de verdad: qué llegó y qué tenía, para que el
-        // siguiente reporte diga la causa real y no "cambió el player?" a ciegas.
         const conPlayer = /html5player/.test(html)
         const pista = conPlayer
             ? 'la página trae el player pero sin urls mp4 (formato nuevo — reporta al bot)'
@@ -105,7 +102,7 @@ const descargarXnxx = async (url) => {
     return { low, high, portada }
 }
 
-// Tamaño de un archivo por HEAD (0 si el servidor no lo dice)
+// peso por HEAD (0 si el servidor no lo dice)
 const tamanoDe = async (url) => {
     if (!url) return 0
     try {
@@ -115,8 +112,7 @@ const tamanoDe = async (url) => {
     return 0
 }
 
-// Descarga en STREAMING a archivo: cero buffers gigantes en RAM (Termux-friendly).
-// Aborta si la conexión se queda colgada (watchdog de inactividad).
+// streaming a archivo + watchdog de inactividad (nada de buffers gigantes en RAM)
 const bajarAArchivo = (url, destino) => new Promise((resolve, reject) => {
     let ultimo = Date.now()
     let terminado = false
@@ -155,14 +151,14 @@ const bufferDe = async (url, timeoutMs = 15_000) => {
     return await res.arrayBuffer()
 }
 
-// carpeta temporal del bot (la crea si no existe)
+// tmp/xnxx (la crea si falta)
 const tmpDir = () => {
     const d = path.join(process.cwd(), 'tmp', 'xnxx')
     try { fs.mkdirSync(d, { recursive: true }) } catch { }
     return d
 }
 
-// caché por chat+usuario (clave normalizada sin :device)
+// caché por chat+usuario
 const claveDe = (m) => `${m.chat.split(':')[0]}_${m.sender.split(':')[0]}`
 const limpiarCache = () => {
     const ahora = Date.now()
@@ -171,9 +167,27 @@ const limpiarCache = () => {
     }
 }
 
+// prioridad: que llegue como video — alta si cabe, si no la ligera,
+// y el documento solo cuando ni la ligera entra
+export const elegirMp4 = (high, low, tAlta, tMedia) => {
+    if (high && tAlta && tAlta <= TOPE_VIDEO) return { mp4: high, calidad: `alta · ${mb(tAlta)} MB` }
+    if (low && tMedia && tMedia <= TOPE_VIDEO) return { mp4: low, calidad: `media · ${mb(tMedia)} MB` }
+    if (low && tMedia && tMedia <= TOPE_BYTES) return { mp4: low, calidad: `media · ${mb(tMedia)} MB` }
+    if (high && tAlta && tAlta <= TOPE_BYTES) return { mp4: high, calidad: `alta · ${mb(tAlta)} MB` }
+    if (high && !tAlta) return { mp4: high, calidad: 'peso desconocido' }
+    if (low && !tMedia) return { mp4: low, calidad: 'peso desconocido' }
+    return { mp4: null, calidad: '' }
+}
+
 let handler = async (m, { conn, command, args, text, usedPrefix }) => {
     if (!global.db?.data?.chats?.[m.chat]?.nsfw && m.isGroup) {
-        return m.reply(`ꕤ El contenido *NSFW* está desactivado en este grupo.\n> Un administrador puede activarlo con: *${usedPrefix}nsfw on*`)
+        return m.reply(
+            `╭─「 🔞 𝗫𝗡𝗫𝗫 」\n` +
+            `│\n` +
+            `│ ✦ El contenido *NSFW* está desactivado en este grupo.\n` +
+            `│ ✦ Un admin lo activa con: *${usedPrefix}nsfw on*\n` +
+            `╰─────────────────`
+        )
     }
 
     if (!global.__xnxxCache) global.__xnxxCache = new Map()
@@ -183,11 +197,23 @@ let handler = async (m, { conn, command, args, text, usedPrefix }) => {
     if (/^xnxxdl$/i.test(command)) {
         const cache = global.__xnxxCache.get(claveDe(m))
         if (!cache) {
-            return m.reply(`ꕤ No hay búsquedas activas para ti.\n> Busca primero: *${usedPrefix}xnxx <busqueda>*`)
+            return m.reply(
+                `╭─「 🔞 𝗫𝗡𝗫𝗫 」\n` +
+                `│\n` +
+                `│ ✦ No tienes búsquedas activas.\n` +
+                `│ ✦ Busca primero: *${usedPrefix}xnxx <busqueda>*\n` +
+                `╰─────────────────`
+            )
         }
         const num = parseInt(args[0], 10)
         if (!num || num < 1 || num > cache.resultados.length) {
-            return m.reply(`ꕤ Elige un número del *1* al *${cache.resultados.length}*.\n> Ejemplo: *${usedPrefix}xnxxdl 3*`)
+            return m.reply(
+                `╭─「 🔞 𝗫𝗡𝗫𝗫 」\n` +
+                `│\n` +
+                `│ ✦ Elige un número del *1* al *${cache.resultados.length}*.\n` +
+                `│ ✦ Ejemplo: *${usedPrefix}xnxxdl 3*\n` +
+                `╰─────────────────`
+            )
         }
         const elegido = cache.resultados[num - 1]
         await m.react('🕒')
@@ -197,25 +223,27 @@ let handler = async (m, { conn, command, args, text, usedPrefix }) => {
             const { low, high, portada } = await descargarXnxx(elegido.url)
             const [tAlta, tMedia] = await Promise.all([tamanoDe(high), tamanoDe(low)])
 
-            // elegir calidad: alta si cabe, media si la alta no cabe, error honesto si ni una
-            let mp4 = null, calidad = ''
-            if (high && tAlta && tAlta <= TOPE_BYTES) { mp4 = high; calidad = `${mb(tAlta)} MB · calidad alta` }
-            else if (low && tMedia && tMedia <= TOPE_BYTES) { mp4 = low; calidad = `${mb(tMedia)} MB · calidad media` }
-            else if (high && tAlta) {
+            const { mp4, calidad } = elegirMp4(high, low, tAlta, tMedia)
+            if (!mp4) {
                 await m.react('❌')
-                return m.reply(`ꕤ Ese video pesa *${mb(tAlta)} MB* — muy grande para mandarlo por WhatsApp.\n> Elige otro más corto de la lista.`)
-            } else if (low && tMedia) {
-                await m.react('❌')
-                return m.reply(`ꕤ Ese video pesa *${mb(tMedia)} MB* — muy grande para mandarlo por WhatsApp.\n> Elige otro más corto de la lista.`)
-            } else {
-                mp4 = high || low // sin content-length: intentar igual con watchdog
-                calidad = 'peso desconocido'
+                return m.reply(avisoLimite(mb(Math.min(tAlta || Infinity, tMedia || Infinity))))
             }
 
-            await m.reply(`ꕤ Bajando el video (*${calidad}*)...\n> En archivos pesados esto tarda un buen rato — no repitas el comando.`)
+            await m.reply(
+                `╭─「 ⬇️ 𝗕𝗮𝗷𝗮𝗻𝗱𝗼 」\n` +
+                `│\n` +
+                `│ ✦ Calidad: _${calidad}_\n` +
+                `│\n` +
+                `│ _Los pesados tardan, no repitas el comando._\n` +
+                `╰─────────────────`
+            )
 
             const bytes = await bajarAArchivo(mp4, archivo)
             if (!bytes) throw new Error('la descarga terminó vacía')
+            if (bytes > TOPE_BYTES) {
+                await m.react('❌')
+                return m.reply(avisoLimite(mb(bytes)))
+            }
 
             let miniatura
             if (portada) {
@@ -225,18 +253,60 @@ let handler = async (m, { conn, command, args, text, usedPrefix }) => {
                 } catch { }
             }
 
-            await conn.sendMessage(m.chat, {
-                document: { url: archivo },
-                mimetype: 'video/mp4',
-                fileName: `${(elegido.titulo || 'xnxx').replace(/[^a-z0-9]/gi, '_').slice(0, 60)}.mp4`,
-                ...(miniatura ? { jpegThumbnail: miniatura } : {}),
-                caption: `ꕤ *${elegido.titulo.slice(0, 80)}*\n> ${elegido.duracion || '—'} · ${elegido.vistas || '—'} · ${elegido.resolucion || '—'} · ${mb(bytes)} MB`
-            }, { quoted: m })
+            const titulo = (elegido.titulo || 'video').slice(0, 80)
+            const extra = [elegido.duracion, elegido.resolucion, elegido.vistas].filter(Boolean).join(' · ') || '—'
+            const nombre = `${(elegido.titulo || 'xnxx').replace(/[^a-z0-9]/gi, '_').slice(0, 60)}.mp4`
+            const captionVideo =
+                `╭─「 🎬 𝗩𝗶𝗱𝗲𝗼 」\n` +
+                `│ ✦ *${titulo}*\n` +
+                `│ ✦ ${extra} · ${mb(bytes)} MB\n` +
+                `│ _Descarga completada._ ✅\n` +
+                `╰─────────────────`
+            const captionDoc =
+                `╭─「 📁 𝗗𝗼𝗰𝘂𝗺𝗲𝗻𝘁𝗼 」\n` +
+                `│ ✦ *${titulo}*\n` +
+                `│ ✦ ${extra} · ${mb(bytes)} MB\n` +
+                `│ ✦ Pasó del tope de video, va completo aquí.\n` +
+                `│ _Descarga completada._ ✅\n` +
+                `╰─────────────────`
+
+            // el peso real manda: bajó en menos de 64 MB → video directo al chat
+            const comoVideo = bytes <= TOPE_VIDEO
+            try {
+                await conn.sendMessage(m.chat, comoVideo ? {
+                    video: { url: archivo },
+                    mimetype: 'video/mp4',
+                    fileName: nombre,
+                    ...(miniatura ? { jpegThumbnail: miniatura } : {}),
+                    caption: captionVideo
+                } : {
+                    document: { url: archivo },
+                    mimetype: 'video/mp4',
+                    fileName: nombre,
+                    ...(miniatura ? { jpegThumbnail: miniatura } : {}),
+                    caption: captionDoc
+                }, { quoted: m })
+            } catch (e) {
+                // whatsapp le dijo no al video: de documento casi siempre pasa
+                if (!comoVideo) throw e
+                console.error('xnxxdl video:', e?.message || e)
+                await conn.sendMessage(m.chat, {
+                    document: { url: archivo },
+                    mimetype: 'video/mp4',
+                    fileName: nombre,
+                    ...(miniatura ? { jpegThumbnail: miniatura } : {}),
+                    caption: captionDoc
+                }, { quoted: m })
+            }
             await m.react('✅')
         } catch (e) {
             console.error('xnxxdl:', e?.message || e)
             await m.react('❌')
-            return m.reply(`ꕤ No se pudo descargar el video.\n> ${String(e?.message || e).slice(0, 120)}`)
+            return m.reply(
+                `╭─「 ⚠︎ 𝗘𝗿𝗿𝗼𝗿 」\n` +
+                `│ _${String(e?.message || e).slice(0, 120)}_\n` +
+                `╰─────────────────`
+            )
         } finally {
             try { fs.rmSync(archivo, { force: true }) } catch { }
         }
@@ -252,7 +322,17 @@ let handler = async (m, { conn, command, args, text, usedPrefix }) => {
     }
     const query = partes.join(' ').trim()
     if (!query) {
-        return m.reply(`ꕤ Escribe qué buscar en *XNXX*.\n> Ejemplo: *${usedPrefix}xnxx latina*\n> Página: *${usedPrefix}xnxx 2 latina* · Descarga: *${usedPrefix}xnxxdl <número>*`)
+        return m.reply(
+            `╭─「 🔞 𝗫𝗡𝗫𝗫 」\n` +
+            `│\n` +
+            `│ ✦ Uso: *${usedPrefix + command} <busqueda>*\n` +
+            `│ ✦ Ejemplo: *${usedPrefix + command} latina*\n` +
+            `│ ✦ Página: *${usedPrefix}xnxx 2 <busqueda>*\n` +
+            `│ ✦ Descarga: *${usedPrefix}xnxxdl <numero>*\n` +
+            `│\n` +
+            `│ _Ingresa lo que quieres buscar._\n` +
+            `╰─────────────────`
+        )
     }
 
     await m.react('🕒')
@@ -262,22 +342,40 @@ let handler = async (m, { conn, command, args, text, usedPrefix }) => {
     } catch (e) {
         console.error('xnxx search:', e?.message || e)
         await m.react('❌')
-        return m.reply(`ꕤ XNXX no respondió bien.\n> ${String(e?.message || e).slice(0, 120)}`)
+        return m.reply(
+            `╭─「 ⚠︎ 𝗘𝗿𝗿𝗼𝗿 」\n` +
+            `│ _${String(e?.message || e).slice(0, 120)}_\n` +
+            `╰─────────────────`
+        )
     }
     if (!resultados.length) {
         await m.react('🤷')
-        return m.reply(`ꕤ Sin resultados para *${query}*${pagina > 1 ? ` en la página ${pagina}` : ''}.`)
+        return m.reply(
+            `╭─「 🔞 𝗫𝗡𝗫𝗫 」\n` +
+            `│\n` +
+            `│ ✦ Sin resultados para *${query}*${pagina > 1 ? ` en la página ${pagina}` : ''}.\n` +
+            `╰─────────────────`
+        )
     }
 
     global.__xnxxCache.set(claveDe(m), { resultados, ts: Date.now() })
 
     const lista = resultados.map((r, i) => {
         const extra = [r.duracion, r.resolucion, r.vistas].filter(Boolean).join(' · ')
-        return `> *${i + 1}.* ${r.titulo.slice(0, 60)}\n> ⌞ ${extra || 'sin datos'}`
+        return `│ ✦ *${i + 1}.* ${r.titulo.slice(0, 60)}\n` +
+            `│    ⌞ _${extra || 'sin datos'}_`
     }).join('\n')
 
     await m.react('✅')
-    return m.reply(`ꕥ *XNXX · ${query}*${pagina > 1 ? ` (página ${pagina})` : ''}\n\n${lista}\n\n> Descarga uno con: *${usedPrefix}xnxxdl <número>*\n> Válido 30 minutos.`)
+    return m.reply(
+        `╭─「 🔞 𝗫𝗡𝗫𝗫 · ${query.slice(0, 25)} 」${pagina > 1 ? ` _pág ${pagina}_` : ''}\n` +
+        `│\n` +
+        `${lista}\n` +
+        `│\n` +
+        `│ ✦ Descarga: *${usedPrefix}xnxxdl <numero>*\n` +
+        `│ ✦ La lista dura _30 minutos_.\n` +
+        `╰─────────────────`
+    )
 }
 
 handler.help = ['xnxx <busqueda>', 'xnxxdl <numero>']
