@@ -15,12 +15,29 @@ const XV_BASE = global.xvideosBaseUrl || 'https://www.xvideos.com'
 
 const fixUrl = (u) => (u && u.startsWith('/') ? XV_BASE + u : u)
 
-const handler = async (m, { text, conn, usedPrefix }) => {
+const handler = async (m, { text, conn, usedPrefix, command }) => {
 if (!db.data.chats[m.chat].nsfw && m.isGroup) {
-return m.reply(`ꕥ El contenido *NSFW* está desactivado en este grupo.\n\nUn *administrador* puede activarlo con el comando:\n» *${usedPrefix}nsfw on*`)
+return m.reply(
+`╭─「 🔞 𝗫𝘃𝗶𝗱𝗲𝗼𝘀 」\n` +
+`│\n` +
+`│ ✦ El contenido *NSFW* está desactivado en este grupo.\n` +
+`│ ✦ Un admin lo activa con: *${usedPrefix}nsfw on*\n` +
+`╰─────────────────`
+)
 }
 if (!text) {
-return m.reply('❀ Por favor, ingresa el título o URL del video de *(xvideos)*.\n\n» Puedes acumular hasta *' + MAX_VIDEOS + '* respondiendo con números y se envían juntos.')
+return m.reply(
+`╭─「 🔞 𝗫𝘃𝗶𝗱𝗲𝗼𝘀 」\n` +
+`│\n` +
+`│ ✦ Uso: *${usedPrefix + command} <nombre o link>*\n` +
+`│ ✦ Ejemplo: *${usedPrefix + command} latina*\n` +
+`│\n` +
+`│ ✦ Acumulas hasta *${MAX_VIDEOS}* respondiendo con números.\n` +
+`│ ✦ Se envían *juntos en un álbum*.\n` +
+`│\n` +
+`│ _Ingresa el nombre o link del video._\n` +
+`╰─────────────────`
+)
 }
 conn.xvideos = conn.xvideos || {}
 const query = text.trim()
@@ -33,11 +50,18 @@ await m.react('🕒')
 const res = await xvideosdl(query)
 const dll = fixUrl(res.result?.url)
 if (!dll) throw new Error('No se encontró el enlace de descarga del video.')
-await conn.sendFile(m.chat, dll, 'xvideos.mp4', '*乂 ¡XVIDEOS - DOWNLOAD! 乂*', m)
+await conn.sendFile(m.chat, dll, 'xvideos.mp4',
+`╭─「 🎬 𝗩𝗶𝗱𝗲𝗼 」\n` +
+`│ ✦ *${(res.result?.title || 'video').slice(0, 80)}*\n` +
+`│ _Descarga completada._ ✅\n` +
+`╰─────────────────`, m)
 await m.react('✔️')
 } catch (e) {
 await m.react('✖️')
-await conn.reply(m.chat, `⚠︎ Se ha producido un problema.\n> Usa *${usedPrefix}report* para informarlo.\n\n` + e, m)
+await conn.reply(m.chat,
+`╭─「 ⚠︎ 𝗘𝗿𝗿𝗼𝗿 」\n` +
+`│ _${String(e?.message || e).slice(0, 120)}_\n` +
+`╰─────────────────`, m)
 }
 return
 }
@@ -46,15 +70,25 @@ return
 const res = await search(query)
 await m.react('🕒')
 if (!res.length) {
-return m.reply('ꕥ No se encontraron resultados.')
+return m.reply(
+`╭─「 🔞 𝗫𝘃𝗶𝗱𝗲𝗼𝘀 」\n` +
+`│\n` +
+`│ ✦ Sin resultados para *${query}*.\n` +
+`╰─────────────────`
+)
 }
-const list = res.slice(0, 10).map((v, i) => `*${i + 1}*\n≡ Título : *${v.title}*\n≡ Link : ${v.url}`).join('\n\n')
-const caption = `*乂 ¡XVIDEOS - SEARCH! 乂*
-
-${list}
-
-> » Responde con el *número* para acumular videos (máx *${MAX_VIDEOS}*).
-> » Se envían *juntos en un álbum* cuando termines de elegir.`
+const list = res.slice(0, 10).map((v, i) =>
+`│ ✦ *${i + 1}.* ${(v.title || 'sin título').slice(0, 60)}\n` +
+`│    ⌞ _${v.quality || 'sin datos'}_`
+).join('\n')
+const caption =
+`╭─「 🔞 𝗫𝘃𝗶𝗱𝗲𝗼𝘀 · ${query.slice(0, 25)} 」\n` +
+`│\n` +
+`${list}\n` +
+`│\n` +
+`│ ✦ Responde con el *número* para acumular (máx *${MAX_VIDEOS}*).\n` +
+`│ ✦ Se envían *juntos en un álbum*.\n` +
+`╰─────────────────`
 
 // Si tenía una sesión previa activa, se limpia antes de crear la nueva
 const previa = conn.xvideos[m.sender]
@@ -85,13 +119,23 @@ const session = conn.xvideos[m.sender]
 if (!session || !m.quoted || m.quoted.id !== session.key.id) return
 const n = parseInt(m.text.trim())
 if (isNaN(n) || n < 1 || n > session.result.length) {
-await m.reply('ꕥ Por favor, responde con un número válido (1-' + session.result.length + ').')
+await m.reply(
+`╭─「 🔞 𝗫𝘃𝗶𝗱𝗲𝗼𝘀 」\n` +
+`│\n` +
+`│ ✦ Responde con un número del *1* al *${session.result.length}*.\n` +
+`╰─────────────────`
+)
 return
 }
 const pick = session.result[n - 1]
 if (session.picks.some(p => p.url === pick.url)) {
 await m.react('ℹ️')
-await m.reply(`ꕥ Ese video ya está en tu lote (*${session.picks.length}/${MAX_VIDEOS}*).`)
+await m.reply(
+`╭─「 🔞 𝗫𝘃𝗶𝗱𝗲𝗼𝘀 」\n` +
+`│\n` +
+`│ ✦ Ese ya está en tu lote (*${session.picks.length}/${MAX_VIDEOS}*).\n` +
+`╰─────────────────`
+)
 return
 }
 session.picks.push(pick)
@@ -101,7 +145,13 @@ if (session.picks.length >= MAX_VIDEOS) {
 return flushBatch(conn, m.sender)
 }
 programarIdle(conn, m.sender)
-await m.reply(`ꕥ Agregado *${session.picks.length}/${MAX_VIDEOS}*. Sigue respondiendo con números, o espera *${Math.round(IDLE_MS / 1000)}s* sin elegir para que se envíen juntos.`)
+await m.reply(
+`╭─「 🔞 𝗫𝘃𝗶𝗱𝗲𝗼𝘀 」\n` +
+`│\n` +
+`│ ✦ Agregado *${session.picks.length}/${MAX_VIDEOS}*.\n` +
+`│ ✦ Sigue respondiendo con números, o espera _${Math.round(IDLE_MS / 1000)}s_ sin elegir.\n` +
+`╰─────────────────`
+)
 }
 
 // [ ENVÍO DEL LOTE ]
@@ -134,12 +184,19 @@ return null
 const valid = urls.filter(Boolean)
 
 if (!valid.length) {
-await conn.reply(chat, '⚠︎ Ninguno de los videos se pudo descargar, intenta de nuevo.', ref)
+await conn.reply(chat,
+`╭─「 ⚠︎ 𝗘𝗿𝗿𝗼𝗿 」\n` +
+`│ _Ninguno de los videos se pudo descargar, intenta de nuevo._\n` +
+`╰─────────────────`, ref)
 return
 }
 
 const faltaron = picks.length !== valid.length ? ` de *${picks.length}*` : ''
-const caption = `*乂 ¡XVIDEOS - TUS ELECCIONES! 乂*\n\n≡ Videos: *${valid.length}*${faltaron}`
+const caption =
+`╭─「 🎬 𝗩𝗶𝗱𝗲𝗼𝘀 」\n` +
+`│ ✦ Videos: *${valid.length}*${faltaron}\n` +
+`│ _Descarga completada._ ✅\n` +
+`╰─────────────────`
 
 if (valid.length === 1) {
 await conn.sendFile(chat, valid[0], 'xvideos.mp4', caption, ref)
